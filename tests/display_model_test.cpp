@@ -3,8 +3,61 @@
 #include <stdio.h>
 #include <string.h>
 
+static void checkFullHeightFont()
+{
+    // A clock always keeps the same digit coordinates, including when the colon is off.
+    ScreenFrame clock, blink;
+    clock.clockText("08:42");
+    blink.clockText("08 42");
+    assert(clock.columns[0] && clock.columns[31]);
+    for (int x=0;x<32;++x) {
+        if (x==15 || x==16) assert(clock.columns[x]==0x66 && blink.columns[x]==0);
+        else assert(clock.columns[x]==blink.columns[x]);
+    }
+    const int positions[]={0,7,19,26};
+    for (int start : positions) {
+        uint8_t rows=0;
+        for (int i=0;i<6;++i) rows |= clock.columns[start+i];
+        assert(rows==0xff);
+    }
+    for (char c : "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+        if (!c) break;
+        char value[]={c,0};
+        ScreenFrame frame;
+        frame.scrollText(value,3200,4);
+        uint8_t rows=0;
+        for (int i=0;i<(c<='9' ? 6 : 5);++i) rows |= frame.columns[i];
+        assert(rows==0xff);
+    }
+
+    ScreenFrame dateAtLeft, nextDateAtLeft, entering, moved, beforeWrap, wrapped;
+    dateAtLeft.scrollText("10/12/2026",3200,4);
+    nextDateAtLeft.scrollText("10/12/2026",10500,4); // 67 px content + 6 px gap.
+    assert(!memcmp(dateAtLeft.columns,nextDateAtLeft.columns,32));
+    assert(dateAtLeft.columns[0] && dateAtLeft.columns[32-1]);
+    entering.scrollText("TOTET",100,4);
+    moved.scrollText("TOTET",200,4);
+    assert(entering.columns[30]==0 && entering.columns[31]);
+    assert(moved.columns[30]==entering.columns[31]);
+    beforeWrap.scrollText("TOTET",6600,4);
+    wrapped.scrollText("TOTET",6700,4);
+    assert(!memcmp(beforeWrap.columns+1,wrapped.columns,31));
+
+    FontOverrides overrides;
+    overrides.columns['A'-32][0]=0x91;
+    overrides.columns['A'-32][2]=17;
+    ScreenFrame custom;
+    custom.scrollText("a",3200,4,&overrides);
+    assert(custom.columns[0]==0xc3 && custom.columns[1]==0xc3 && custom.columns[2]==0);
+    assert(custom.columns[3]==0xc3 && custom.columns[4]==0xc3);
+    ScreenFrame empty;
+    empty.scrollText("",1000,4);
+    for (uint8_t column:empty.columns) assert(!column);
+}
+
 int main()
 {
+    checkFullHeightFont();
     ScreenFrame frame;
     frame.text("A/1", -4);
     assert(frame.columns[0] == 48 && frame.columns[1] == 8 && frame.columns[2] == 6);

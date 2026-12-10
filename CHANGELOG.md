@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0-alpha.1 · 2026-12-10
+
+- SLAVE bổ sung driver joystick ADC1, DHT11 qua RMT và TCS3200 qua PCNT, cấu hình từng ngoại vi và hiệu chuẩn local. MASTER hiển thị telemetry trên trang Ngoại vi và điều khiển RGB PWM từ phiên quản trị.
+- SLAVE có Trail và Loop trên LED 32×8, chạy bằng keypad hoặc joystick đã xác nhận. Game Center đọc trạng thái và framebuffer từ thiết bị. Candidate đã build và chưa nạp. [Kiểm thử V0.4](reports/V0.4_TEST_REPORT.md)
+
+## 0.3.0-dev.3-display.3 · 2026-12-10
+
+- SLAVE có glyph 5×8 cho chữ và 6×8 cho số. HH:MM dùng bố cục 32 cột cố định, DD/MM/YYYY và chữ chạy cuộn nối vòng qua toàn bộ khung. Gói app-only và preview được chuẩn bị để nghiệm thu trên COM10.
+
 ## 0.3.0-dev.3-display.2 · 2026-12-10
 
 - SLAVE dùng SPI chỉ ghi để giữ cột GPIO19 của keypad ở chế độ pull-up. Thử app-only COM10, ROM khớp digest, người dùng xác nhận keypad và đọc được giờ, ngày, chữ. [Báo cáo](reports/V030_DISPLAY_RELIABILITY.md)

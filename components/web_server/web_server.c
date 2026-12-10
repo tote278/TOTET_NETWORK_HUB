@@ -7,6 +7,8 @@
 #include "config_manager.h"
 #include "dns_service.h"
 #include "display_master.h"
+#include "rgb_light.h"
+#include "iot_link.h"
 #include "dns_route.h"
 #include "lwip/sockets.h"
 #include "esp_heap_caps.h"
@@ -503,6 +505,8 @@ static bool known_unavailable(const char *route, bool post)
 static esp_err_t handle_read(httpd_req_t *req, const char *route)
 {
     if (strcmp(route, "display/status") == 0) return json(req, display_master_status());
+    if (strcmp(route, "iot/peripherals") == 0) return json(req, display_master_iot());
+    if (strcmp(route, "iot/rgb") == 0) return json(req, rgb_light_status());
     if (dns_service_available()) {
         if (strcmp(route, "dns/upstreams") == 0) return json(req, dns_service_upstreams());
         if (strcmp(route, "dns/stats") == 0) return json(req, dns_service_stats());
@@ -666,6 +670,41 @@ static esp_err_t display_command(httpd_req_t *req, const cJSON *body)
     return json(req,display_master_status());
 }
 
+static esp_err_t rgb_command(httpd_req_t *req,const cJSON *body)
+{
+    uint32_t mode, brightness, seconds;
+    rgb_request_t settings={0};
+    if (!display_number(cJSON_GetObjectItemCaseSensitive(body,"mode"),RGB_RAINBOW,&mode))
+        return error(req,"400 Bad Request","invalid_input");
+    settings.mode=mode;
+    if (mode!=RGB_OFF) {
+        if (!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(body,"wired")) ||
+            !display_number(cJSON_GetObjectItemCaseSensitive(body,"brightness"),100,&brightness) ||
+            !display_number(cJSON_GetObjectItemCaseSensitive(body,"seconds"),3600,&seconds) ||
+            !display_bytes(cJSON_GetObjectItemCaseSensitive(body,"color"),settings.color,3))
+            return error(req,"400 Bad Request","invalid_input");
+        settings.brightness=brightness;
+        settings.seconds=seconds;
+    }
+    const esp_err_t result=rgb_light_request(&settings);
+    if (result==ESP_ERR_INVALID_ARG) return error(req,"400 Bad Request","invalid_input");
+    if (result!=ESP_OK) return error(req,"503 Service Unavailable","not_implemented");
+    httpd_resp_set_status(req,"202 Accepted");
+    return ok(req);
+}
+
+static esp_err_t game_command(httpd_req_t *req,const cJSON *body)
+{
+    uint8_t data[2];
+    if (!display_bytes(cJSON_GetObjectItemCaseSensitive(body,"command"),data,sizeof(data)))
+        return error(req,"400 Bad Request","invalid_input");
+    const esp_err_t result=display_master_queue(TOTET_UART_GAME_COMMAND,data,sizeof(data));
+    if (result==ESP_ERR_INVALID_ARG) return error(req,"400 Bad Request","invalid_input");
+    if (result!=ESP_OK) return error(req,"409 Conflict","display_busy_or_offline");
+    httpd_resp_set_status(req,"202 Accepted");
+    return json(req,display_master_status());
+}
+
 static esp_err_t handle_write(httpd_req_t *req, const char *route, const cJSON *body)
 {
     if (strcmp(route, "auth/setup") == 0) return authenticate(req, body, true);
@@ -677,6 +716,8 @@ static esp_err_t handle_write(httpd_req_t *req, const char *route, const cJSON *
     }
     if (strcmp(route, "config") == 0) return save_config(req, body);
     if (strcmp(route, "display/command") == 0) return display_command(req, body);
+    if (strcmp(route, "iot/rgb") == 0) return rgb_command(req,body);
+    if (strcmp(route, "iot/game") == 0) return game_command(req,body);
     if (dns_service_available()) {
         if (strcmp(route, "dns/upstreams") == 0) {
             uint32_t addresses[2];

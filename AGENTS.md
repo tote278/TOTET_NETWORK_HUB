@@ -1,5 +1,7 @@
 # TOTET Network Hub
 
+- 10/12/2026, người dùng yêu cầu nạp trực tiếp app-only `display.3` vào SLAVE COM10 để dùng font 8 hàng. Đối chiếu CP210x, MAC, JEDEC, app cũ và SHA-256 gói, ghi app0 `0x10000`, đọc ROM xác minh và đối chiếu vùng bảo vệ. MASTER vẫn dev.2. Phê duyệt này áp dụng cho gói `display.3` đã nạp. [Bằng chứng](reports/V030_DISPLAY_RELIABILITY.md).
+
 - 10/12/2026 Smart Display. Người dùng duyệt app-only tại `0x10000` cho SLAVE COM10 `display.1`, sau đó duyệt riêng `display.2` sửa GPIO19 keypad bị Arduino SPI mặc định chiếm. Hai gói đã đọc lại digest và giữ vùng ngoài app. MASTER COM20 tiếp tục dev.2. Luồng UART, GPIO và nguồn giữ theo pinout hiện tại. Phê duyệt này chỉ áp dụng cho hai gói đã xác minh. [Báo cáo](reports/V030_DISPLAY_RELIABILITY.md).
 
 - 10/12/2026 tích hợp phần cứng. Người dùng duyệt app-only đúng dev.2 cho MASTER COM20 và SLAVE COM10. Hai board đã ghi và verify, giữ vùng ngoài slot app. Không dùng phê duyệt này cho dev.3 perf hoặc repartition. SLAVE CP210x, ESP32-D0WD-V3, MAC `02:00:00:00:00:00`, backup 4 MiB riêng dưới `.local`. [Báo cáo](reports/V030_HARDWARE_PERFORMANCE.md).

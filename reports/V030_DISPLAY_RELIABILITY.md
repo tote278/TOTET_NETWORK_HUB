@@ -1,5 +1,12 @@
 # Smart Display Reliability · 10/12/2026
 
+## Font 8 hàng `display.3` trên SLAVE COM10
+
+- **PASS_HOST** Native xác minh từng chữ A–Z và số 0–9 phủ đủ tám hàng, dấu hai chấm chớp mà số vẫn cố định, DD/MM/YYYY và chữ chạy dịch trái đều qua điểm nối, glyph 3×5 cũ vẫn dựng được. Khung mẫu lấy trực tiếp từ mã render host. [Xem trước 32×8](../artifacts/release/totet-smart-display-0.3.0-dev.3-display.3-preview.html)
+- **PASS_BUILD** PlatformIO build SLAVE ESP32. App 311.952 B, DIO 4 MiB, esptool xác minh checksum và validation hash. Bảng phân vùng build khớp bản sao trên COM10, `app0` 1.310.720 B tại `0x10000`. SHA-256 ZIP `1a03d49209069000a3300bdefe07e641f9074b0dec9fd4c333f319384448923b`. [Gói app-only `display.3`](../artifacts/release/totet-smart-display-0.3.0-dev.3-display.3-esp32-app-only.zip)
+- **PASS_HARDWARE nạp** Ghi app-only SLAVE COM10 theo yêu cầu, đọc ROM lần riêng và kiểm digest app khớp. Digest bootloader, bảng phân vùng, NVS và mọi sector ngoài `0x10000–0x5CFFF` khớp trước ghi. Phím `1`, `2`, `3` là phạm vi nghiệm thu font 8 hàng. Mode và mẫu chẩn đoán khác dùng font compact hiện có. MASTER tiếp tục dev.2. [Hướng dẫn tự sửa font](../docs/HUONG_DAN_TU_CHINH_SUA.md#tự-chỉnh-font-led-8-hàng)
+- **PASS_HARDWARE framebuffer** COM10 báo UTC+7 đã đồng bộ. Trong 18 mẫu đồng hồ, bốn chữ số phủ đủ 8 hàng và khung chạm hai mép ngang. Dấu hai chấm đổi giữa `0x00` và `0x66`. Mỗi chế độ ngày và chữ chạy có 33 mẫu, phủ đủ 32 cột và 8 hàng, với 32 bước dịch trái liên tiếp. Chuỗi module báo `3210`, keypad khi thả phím báo `idle=0xf`. Sau kiểm tra đã khôi phục mode ban đầu. MASTER dev.2 tiếp tục qua đối chứng DNS UDP/TCP. Độ dễ đọc của font mới trên LED cần quan sát trực tiếp.
+
 ## Hiện tượng trên dev.2
 
 - **FAIL** Người dùng đã thử đủ 16 phím và quan sát chữ loạn, chuyển động khó đọc, giờ và ngày chưa hiển thị đúng. Đây là kết quả quan sát LED thật.

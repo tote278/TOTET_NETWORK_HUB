@@ -9,6 +9,8 @@ struct ScreenFrame {
     uint8_t columns[32] = {};
     void dot(int x, int y);
     void text(const char *value, int start, const FontOverrides *font = nullptr);
+    void clockText(const char *label);
+    void scrollText(const char *value, uint64_t elapsedMs, uint8_t speed, const FontOverrides *font = nullptr);
 };
 
 struct Orientation {

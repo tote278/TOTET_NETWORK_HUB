@@ -20,7 +20,7 @@ PREFIX = "/api/v1"
 COOKIE = "totet_sid"
 PUBLIC = {"auth/session", "auth/setup", "auth/login"}
 UNAVAILABLE = {
-    "GET": { "monitor/status", "iot/devices", "robot/status", "ota/status"},
+    "GET": { "monitor/status", "iot/devices", "iot/peripherals", "iot/rgb", "robot/status", "ota/status"},
     "POST": {"network/scan", "wol/send"},
 }
 

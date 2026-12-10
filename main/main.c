@@ -5,6 +5,7 @@
 #include "esp_event.h"
 #include "esp_netif.h"
 #include "esp_log.h"
+#include "rgb_light.h"
 #include <string.h>
 #include "system_manager.h"
 #include "web_server.h"
@@ -36,7 +37,8 @@ void app_main(void)
     if (dns != ESP_OK) {
         ESP_LOGE("totet", "DNS service could not start");
     }
-    ESP_ERROR_CHECK(web_start());
     if (display_master_start() != ESP_OK) ESP_LOGW("totet", "Display UART unavailable");
+    if (rgb_light_start() != ESP_OK) ESP_LOGW("totet", "RGB service unavailable");
+    ESP_ERROR_CHECK(web_start());
 }
 

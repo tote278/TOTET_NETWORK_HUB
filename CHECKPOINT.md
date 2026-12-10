@@ -1,4 +1,16 @@
-# Checkpoint · 10/12/2026 · sửa Smart Display
+# Checkpoint · 10/12/2026 · V0.4 alpha.1
+
+**Phase 0** đã đối chiếu pinout, board, tài nguyên và gói firmware rollback. **Phase 1** có candidate joystick, DHT11, TCS3200, RGB và trang ngoại vi. **Phase 2** có game engine, Trail/Loop, keypad/joystick, score/pause/restart và Game Center. Candidate MASTER N16R8, MASTER base và SLAVE đã qua build/host. Các board đang dùng baseline cũ. Kiểm phần cứng và các game còn lại của nhóm A là cổng tiếp theo. [Trạng thái đầy đủ, liên kết và SHA](reports/V0.4_TEST_REPORT.md)
+
+**Phase 3–5** Bluetooth, AP offline, automation, audio, nhóm B, display editor nâng cao và stress/coexistence còn mở. Buzzer chưa được cấp quyền chạy. [Pinout](docs/PINOUT.md) · [Kiểm ngoại vi](docs/PERIPHERAL_TEST_GUIDE.md) · [Game](docs/GAME_DEVELOPMENT.md)
+
+**Baseline LIVE kiểm lại.** MASTER dev.2 trả API tại `192.0.2.109`, khớp MAC và có SLAVE online. DNS UDP/TCP cho `example.com`, chặn `a8.net`. Hai backup Flash gốc khớp SHA-256. [Báo cáo](reports/V0.4_TEST_REPORT.md)
+
+## Checkpoint sửa Smart Display
+
+**SLAVE COM10 đang chạy `display.3` với font 8 hàng.** Người dùng yêu cầu nạp trực tiếp. **PASS_HOST** kiểm chiều cao 8 hàng, bố cục đồng hồ 32 cột, dấu hai chấm và cuộn qua điểm nối. **PASS_BUILD / PASS_HARDWARE nạp** app 311.952 B tại `0x10000`, digest ROM độc lập khớp và vùng ngoài các sector ghi được bảo toàn. Bản `display.2` đã PASS trên LED thật là bản rollback. [Artifact COM10](artifacts/release/totet-smart-display-0.3.0-dev.3-display.3-esp32-app-only.zip) · [Xem trước 32×8](artifacts/release/totet-smart-display-0.3.0-dev.3-display.3-preview.html)
+
+**PASS_HARDWARE framebuffer.** COM10 xác minh đồng hồ đủ 8 hàng và dấu hai chấm nhấp nháy, ngày và chữ cuộn trái qua 32 cột. MASTER dev.2 qua đối chứng DNS UDP/TCP. Chờ đánh giá độ dễ đọc trên LED. [Bằng chứng](reports/V030_DISPLAY_RELIABILITY.md)
 
 **17:36 UTC+7.** MASTER COM20 ở `192.0.2.108` chạy dev.2. SLAVE COM10 đã ghi và đọc lại app-only `0.3.0-dev.3-display.2`. Người dùng quan sát LED dev.2 chữ loạn và giờ/ngày chưa đúng. Bản `display.1` nhận đúng epoch và mẫu 32×8 nhưng gặp xung đột GPIO19 keypad. `display.2` dùng SPI chỉ ghi trên DIN23, CLK18 và LOAD27.
 

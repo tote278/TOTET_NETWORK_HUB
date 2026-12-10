@@ -136,6 +136,69 @@
           <details class="module-extra"><summary data-l="dnsRestore">Khôi phục DNS cũ</summary><p data-l="dnsStepsRestore"></p></details>
         </section>
 
+        <section data-page="peripherals" class="panel page-panel" hidden>
+          <div class="section-head"><h2 data-l="peripherals">Ngoại vi ESP32</h2></div>
+          <p id="peripheral-status" class="feedback" role="status"></p>
+          <div class="peripheral-grid">
+            <section class="module-extra">
+              <h3 data-l="environmentTitle">Nhiệt độ và độ ẩm</h3>
+              <label><span data-l="tempUnit">Đơn vị nhiệt độ</span><select id="env-unit"><option value="c">°C</option><option value="f">°F</option></select></label>
+              <dl id="environment-values" class="detail"></dl>
+              <canvas id="env-history" width="320" height="96" role="img" data-l-aria="environmentHistory" aria-label="Lịch sử nhiệt độ và độ ẩm"></canvas>
+              <p class="muted" data-l="environmentHistoryNote">Nhiệt độ màu lục, độ ẩm màu lam. Lưu tối đa 120 mẫu trong phiên này.</p>
+              <div class="inline-form">
+                <label><span data-l="tempHigh">Nhiệt độ cao (°C)</span><input id="env-high" type="number" min="0" max="60" value="35"></label>
+                <label><span data-l="humidityLow">Độ ẩm thấp (%)</span><input id="env-low-h" type="number" min="0" max="100" value="30"></label>
+                <label><span data-l="humidityHigh">Độ ẩm cao (%)</span><input id="env-high-h" type="number" min="0" max="100" value="80"></label>
+              </div>
+              <p id="env-alert" class="feedback" role="status" hidden></p>
+            </section>
+            <section class="module-extra"><h3>Joystick</h3>
+              <div id="joystick-pad" class="joystick-pad" aria-hidden="true"><span></span></div>
+              <dl id="joystick-values" class="detail"></dl>
+            </section>
+            <section class="module-extra"><h3>Color Lab</h3>
+              <div id="iot-color-swatch" class="color-swatch" hidden aria-hidden="true"></div>
+              <dl id="iot-color-values" class="detail"></dl>
+            </section>
+            <section class="module-extra"><h3>RGB Studio</h3>
+              <p id="rgb-status" class="feedback" role="status"></p>
+              <form id="rgb-form">
+                <fieldset id="rgb-controls" class="settings-form" disabled>
+                  <label><span data-l="rgbWired">Đã kiểm dây và điện trở HW-479</span><input name="wired" type="checkbox"></label>
+                  <div class="inline-form">
+                    <label><span data-l="rgbColor">Màu</span><input name="color" type="color" value="#47c88b"></label>
+                    <label><span data-l="displayBrightness">Độ sáng</span><input name="brightness" type="number" min="0" max="100" value="20" required></label>
+                    <label><span data-l="displayEffect">Hiệu ứng</span><select name="mode">
+                      <option value="1" data-l="rgbStatic">Màu cố định</option><option value="2" data-l="rgbBlink">Nhấp nháy</option><option value="3" data-l="rgbBreathe">Sáng tối dần</option><option value="4" data-l="rgbRainbow">Cầu vồng</option>
+                    </select></label>
+                    <label><span data-l="rgbSeconds">Tự tắt (giây)</span><input name="seconds" type="number" min="5" max="3600" value="60" required></label>
+                  </div>
+                  <div class="inline-form"><button type="submit" data-l="rgbApply">Bật RGB</button><button id="rgb-off" type="button" data-l="rgbOff">Tắt RGB</button></div>
+                </fieldset>
+              </form>
+            </section>
+          </div>
+        </section>
+        <section data-page="games" class="panel page-panel" hidden>
+          <div class="section-head"><h2 data-l="games">Game Center</h2></div>
+          <p id="game-status" class="feedback" role="status"></p>
+          <div class="display-previews"><figure>
+            <figcaption data-l="displayConfirmed">Framebuffer SLAVE báo về</figcaption>
+            <canvas id="game-preview" width="320" height="80" aria-label="32×8 game frame"></canvas>
+          </figure></div>
+          <p data-l="gameKeys">Giữ A để mở menu trên LED. Dùng 2, 4, 6, 8 để di chuyển, 5 để tạm dừng, 0 để chơi lại và # để thoát.</p>
+          <dl id="game-values" class="detail"></dl>
+          <fieldset id="game-controls" class="settings-form" disabled>
+            <div class="inline-form">
+              <label><span data-l="gameDifficulty">Độ khó</span><select id="game-level"><option value="1" data-l="gameEasy">Dễ</option><option value="2" data-l="gameNormal" selected>Vừa</option><option value="3" data-l="gameHard">Khó</option></select></label>
+              <button type="button" data-game="2">Trail</button><button type="button" data-game="3">Loop</button>
+              <button type="button" data-game="4" data-l="gamePause">Tạm dừng / tiếp tục</button>
+              <button type="button" data-game="0" data-l="gameExit">Thoát game</button>
+            </div>
+          </fieldset>
+          <p id="game-message" class="feedback" role="status"></p>
+        </section>
         <section data-page="display" class="panel page-panel" hidden>
           <div class="section-head"><h2>Smart Display Studio</h2></div>
           <p id="display-health" class="feedback" role="status"></p>

@@ -123,6 +123,26 @@ const labels = {
   displayCopyFrame:["Sao chép","Duplicate"],displayDeleteFrame:["Xóa","Delete"],
   displaySampleMissing:["Chưa có mẫu từ SLAVE","Waiting for a SLAVE sample"],displayDuration:["Thời lượng (ms)","Duration (ms)"],
   displayStoragePending:["Đang lưu NVS","Saving to NVS"],displayStorageUnavailable:["SLAVE không mở được NVS","SLAVE could not open NVS"],
+  peripherals:["Ngoại vi ESP32","ESP32 peripherals"], environmentTitle:["Nhiệt độ và độ ẩm","Temperature and humidity"],
+  tempUnit:["Đơn vị nhiệt độ","Temperature unit"], environmentHistory:["Lịch sử nhiệt độ và độ ẩm","Temperature and humidity history"],
+  environmentHistoryNote:["Nhiệt độ màu lục, độ ẩm màu lam. Lưu tối đa 120 mẫu trong phiên này.","Green shows temperature, blue shows humidity. This tab holds up to 120 samples."],
+  tempHigh:["Nhiệt độ cao (°C)","High temperature (°C)"], humidityLow:["Độ ẩm thấp (%)","Low humidity (%)"], humidityHigh:["Độ ẩm cao (%)","High humidity (%)"],
+  iotUnavailable:["Cần firmware V0.4 trên MASTER và SLAVE để đọc ngoại vi SLAVE.","V0.4 firmware on both boards is needed for SLAVE telemetry."],
+  iotOffline:["SLAVE mất kết nối UART.","SLAVE is offline on UART."],iotWaiting:["Đang chờ dữ liệu mới.","Waiting for a fresh sample."],iotFresh:["Đã nhận dữ liệu từ SLAVE.","Received telemetry from SLAVE."],
+  iot_disabled:["Đã tắt","Disabled"],iot_unverified:["Chưa xác minh","Unverified"],iot_ready:["Đang đo","Measuring"],iot_stale:["Mẫu đã cũ","Stale"],iot_error:["Lỗi đo","Measurement error"],
+  iotTemp:["Nhiệt độ","Temperature"],iotHumidity:["Độ ẩm","Humidity"],iotStats:["Thấp / Cao / Trung bình trong phiên","Session low / high / average"],
+  iotDirection:["Hướng","Direction"],iotNormalized:["Giá trị hiệu chuẩn","Normalized input"],iotUncalibrated:["Cần hiệu chuẩn trắng và đen","White and black calibration required"],
+  iotD0:["Giữa","Center"],iotD1:["Lên","Up"],iotD2:["Phải","Right"],iotD3:["Xuống","Down"],iotD4:["Trái","Left"],
+  rgbWired:["Đã kiểm dây và điện trở HW-479","HW-479 wiring and resistors checked"],rgbColor:["Màu","Color"],rgbStatic:["Màu cố định","Static"],
+  rgbBlink:["Nhấp nháy","Blink"],rgbBreathe:["Sáng tối dần","Breathing"],rgbRainbow:["Cầu vồng","Rainbow"],
+  rgbSeconds:["Tự tắt (giây)","Auto-off (seconds)"],rgbApply:["Bật RGB","Turn RGB on"],rgbOff:["Tắt RGB","Turn RGB off"],
+  rgbOperating:["PWM đang chạy. Cần quan sát LED để xác nhận.","PWM active. Observe the LED to verify output."],
+  rgbConfirm:["Hãy kiểm dây và điện trở trước khi bật PWM.","Check wiring and resistors before enabling PWM."],
+  games:["Game Center","Game Center"],gameKeys:["Giữ A để mở menu trên LED. Dùng 2, 4, 6, 8 để di chuyển, 5 để tạm dừng, 0 để chơi lại và # để thoát.","Hold A for the LED menu. Use 2, 4, 6 and 8 to move, 5 to pause, 0 to restart and # to exit."],
+  gameDifficulty:["Độ khó","Difficulty"],gameEasy:["Dễ","Easy"],gameNormal:["Vừa","Normal"],gameHard:["Khó","Hard"],
+  gamePause:["Tạm dừng / tiếp tục","Pause / resume"],gameExit:["Thoát game","Exit game"],gameScore:["Điểm","Score"],gameHigh:["Kỷ lục","High score"],
+  gameState0:["Đã thoát","Exited"],gameState1:["Menu","Menu"],gameState2:["Đang chơi","Playing"],gameState3:["Tạm dừng","Paused"],
+  gameState4:["Kết thúc","Game over"],gameState5:["Đã thắng","Won"],
   displayUnavailable:["Runtime SLAVE dùng firmware trên thiết bị.","Connect to the firmware dashboard for SLAVE runtime."],
   displayOnline:["SLAVE đã kết nối","SLAVE connected"],display_busy_or_offline:["SLAVE đang bận hoặc mất kết nối.","SLAVE is busy or offline."],
   dnsReady: ["Hub đang nhận truy vấn, upstream đã phản hồi và có danh sách chặn. Hãy thử trực tiếp trên từng thiết bị trước khi dùng DNS này.", "The Hub is listening, its upstream answered and rules are loaded. Test from each device before using it as DNS."],
@@ -172,7 +192,7 @@ const glyphs = {
 };
 const groups = [
   ["operations", [["overview", "grid"], ["dns", "shield"], ["dns-setup", "settings"], ["queries", "list"], ["blocks", "layers"]]],
-  ["network", [["devices", "device"], ["wifi", "wifi"], ["wol", "bolt"], ["monitor", "pulse"], ["iot", "chip"], ["robot", "robot"], ["display", "grid"]]],
+  ["network", [["devices", "device"], ["wifi", "wifi"], ["wol", "bolt"], ["monitor", "pulse"], ["iot", "chip"], ["robot", "robot"], ["display", "grid"], ["peripherals", "chip"], ["games", "grid"]]],
   ["system", [["logs", "list"], ["storage", "disk"], ["security", "lock"], ["settings", "settings"], ["ota", "upload"], ["about", "info"], ["sim", "flask"]]],
 ];
 const moduleFor = {dns:"dns", queries:"dns", blocks:"dns", devices:"network_devices",
@@ -187,6 +207,11 @@ let dnsSetupPolicy = null;
 let dnsClientEvidence = null;
 let lastDnsIpChange = "";
 let displayState = null;
+let peripheralState = null;
+let peripheralRequest = null;
+let gameRequest = null;
+let gameCommandPending = false;
+const environmentHistory = [];
 let displayEditorRevision = null;
 let displayEditorDirty = false;
 const displayFrames = [];
@@ -507,6 +532,7 @@ async function refresh() {
       renderStatus();
       if (page === "queries") await refreshQueries();
       if (page === "display") await refreshDisplay();
+      if (page === "peripherals") await refreshPeripherals();
       $("connection-error").hidden = true;
     } catch {
       if (session?.authenticated) $("connection-error").hidden = false;
@@ -713,6 +739,102 @@ async function refreshDisplay() {
   if (document.activeElement !== $("display-text")) $("display-text").value = state.text;
   refreshDisplayEditor(state);
 }
+
+function showPeripherals(data) {
+  const available = data?.supported;
+  $("peripheral-status").textContent = l(!data ? "iotUnavailable" : !data.online ? "iotOffline" :
+    !available ? "iotUnavailable" : !data.fresh ? "iotWaiting" : "iotFresh");
+  const stateRow = item => [l("status"), item ? l("iot_"+item.state)+(item.error ? ` (${item.error})` : "") : "—"];
+  const env = data?.environment;
+  const fahrenheit = $("env-unit").value === "f";
+  const temp = c => (fahrenheit ? c*1.8+32 : c).toFixed(1)+ (fahrenheit ? " °F" : " °C");
+  const tempRows = [stateRow(env)];
+  const alarm = $("env-alert");
+  alarm.hidden = true;
+  if (Number.isFinite(env?.temperature_c)) {
+    const id = env.sample_id_ms;
+    const prev = environmentHistory.at(-1);
+    if (prev && id < prev.id) environmentHistory.length=0;
+    if (prev?.id !== id) {
+      environmentHistory.push({id,c:env.temperature_c,h:env.humidity_pct});
+      if (environmentHistory.length > 120) environmentHistory.shift();
+    }
+    const stats = environmentHistory.map(entry => entry.c);
+    const avg = stats.reduce((sum,value) => sum+value,0)/stats.length;
+    tempRows.push([l("iotTemp"),temp(env.temperature_c)],[l("iotHumidity"),env.humidity_pct.toFixed(1)+"%"],
+      [l("iotStats"),[Math.min(...stats),Math.max(...stats),avg].map(temp).join(" / ")]);
+    const thresholds = [["env-high",env.temperature_c,"tempHigh",true],["env-low-h",env.humidity_pct,"humidityLow",false],
+      ["env-high-h",env.humidity_pct,"humidityHigh",true]];
+    const alerts = thresholds.filter(([id,value,,upper]) => $(id).value && $(id).checkValidity() &&
+      (upper ? value > Number($(id).value) : value < Number($(id).value))).map(([, ,label]) => l(label));
+    alarm.hidden = !alerts.length;
+    alarm.textContent = alerts.join(" · ");
+  }
+  detail("environment-values",tempRows);
+  const chart = $("env-history").getContext("2d");
+  chart.clearRect(0,0,320,96);
+  for (const [key,color,range] of [["c","#25ae83",60],["h","#589edf",100]]) {
+    chart.beginPath(); chart.strokeStyle=color; chart.lineWidth=2;
+    environmentHistory.forEach((entry,i) => chart.lineTo(i*318/Math.max(1,environmentHistory.length-1)+1,
+      94-92*Math.min(1,Math.max(0,entry[key]/range))));
+    chart.stroke();
+  }
+  const joy = data?.joystick;
+  const joyRows = [stateRow(joy)];
+  if (Number.isFinite(joy?.raw_x)) joyRows.push(["ADC X / Y",`${joy.raw_x} / ${joy.raw_y}`],
+    [l("iotNormalized"),`${joy.x} / ${joy.y}`],[l("iotDirection"),l("iotD"+joy.direction)]);
+  detail("joystick-values",joyRows);
+  const pad = $("joystick-pad");
+  pad.style.setProperty("--joy-x",`${(joy?.x ?? 0)*.045}px`);
+  pad.style.setProperty("--joy-y",`${(joy?.y ?? 0)*.045}px`);
+  const col = data?.color;
+  const colRows = [stateRow(col)];
+  if (Number.isFinite(col?.clear_hz)) for (const name of ["red","green","blue","clear"]) {
+    colRows.push([name.toUpperCase(),fmt(col[name+"_hz"])+" Hz"]);
+  }
+  const swatch = $("iot-color-swatch");
+  swatch.hidden = !col?.calibrated;
+  if (col?.calibrated) {
+    const hex = "#"+[col.r,col.g,col.b].map(v => v.toString(16).padStart(2,"0")).join("").toUpperCase();
+    swatch.style.backgroundColor = hex;
+    colRows.push(["HEX",hex]);
+  } else if (Number.isFinite(col?.clear_hz)) colRows.push(["RGB",l("iotUncalibrated")]);
+  detail("iot-color-values",colRows);
+}
+
+async function refreshPeripherals() {
+  if (peripheralRequest) return peripheralRequest;
+  const live = snapshot?.status.mode === "firmware";
+  peripheralRequest = (async () => {
+    const [data,rgb] = live ? await Promise.all([api("iot/peripherals").catch(() => null),
+      api("iot/rgb").catch(() => null)]) : [null,null];
+    if (page !== "peripherals") return;
+    peripheralState=data;
+    showPeripherals(data);
+    $("rgb-controls").disabled=!rgb?.available;
+    $("rgb-status").textContent=l(!rgb?.available ? "not_implemented" : rgb.fault ? "iot_error" :
+      rgb.active ? "rgbOperating" : "iot_disabled");
+  })();
+  try { await peripheralRequest; } finally { peripheralRequest=null; }
+}
+
+async function refreshGame() {
+  if (gameRequest) return gameRequest;
+  gameRequest = (async () => {
+    const live = snapshot?.status.mode === "firmware";
+    const [data,display] = live ? await Promise.all([api("iot/peripherals").catch(() => null),
+      api("display/status").catch(() => null)]) : [null,null];
+    if (page !== "games") return;
+    const game = data?.game;
+    $("game-status").textContent = l(game ? "gameState"+game.state : data?.supported ? "iotWaiting" :
+      data?.online === false ? "iotOffline" : "iotUnavailable");
+    $("game-controls").disabled = !game || !display?.online || !!display.pending || gameCommandPending;
+    $("game-controls").querySelector('[data-game="4"]').disabled = ![2,3].includes(game?.state);
+    detail("game-values",game ? [[l("gameScore"),String(game.score)],[l("gameHigh"),`Trail ${game.trail_high} · Loop ${game.loop_high}`]] : []);
+    drawDisplayCanvas("game-preview",game?.state && display?.render?.power ? display.render.columns : null);
+  })();
+  try { await gameRequest; } finally { gameRequest=null; }
+}
 function displayUpstreams(config) {
   const form = $("upstream-form");
   form.elements.source.value = config.source;
@@ -824,6 +946,8 @@ async function navigate() {
         }
         break;
       case "display": await refreshDisplay(); break;
+      case "peripherals": await refreshPeripherals(); break;
+      case "games": await refreshGame(); break;
       case "dns": {
         const config = await api("dns/upstreams");
         if (page === visited) displayUpstreams(config);
@@ -1044,6 +1168,46 @@ function setup() {
     }
   });
   $("display-mode").append(...displayModes.map((mode,index) => new Option(mode,index)));
+  for (const id of ["env-unit","env-high","env-low-h","env-high-h"]) {
+    $(id).addEventListener("change",() => showPeripherals(peripheralState));
+  }
+  async function sendRgb(values) {
+    try {
+      await api("iot/rgb",values);
+      await new Promise(resolve => setTimeout(resolve,120));
+      await refreshPeripherals();
+    } catch { $("rgb-status").textContent=l("request_failed"); }
+  }
+  $("rgb-form").addEventListener("submit",event => {
+    event.preventDefault();
+    const f=event.currentTarget.elements;
+    if (!f.wired.checked) { $("rgb-status").textContent=l("rgbConfirm"); return; }
+    const color=f.color.value.slice(1).match(/../g).map(value => parseInt(value,16));
+    void sendRgb({wired:true,color,mode:Number(f.mode.value),brightness:Number(f.brightness.value),seconds:Number(f.seconds.value)});
+  });
+  $("rgb-off").addEventListener("click",() => void sendRgb({mode:0}));
+  for (const button of document.querySelectorAll("[data-game]")) button.addEventListener("click",async () => {
+    if (gameCommandPending) return;
+    gameCommandPending=true;
+    $("game-controls").disabled=true;
+    const command=Number(button.dataset.game);
+    const feedback=$("game-message");
+    try {
+      await api("iot/game",{command:[command,command===2 || command===3 ? Number($("game-level").value) : 0]});
+      feedback.textContent="UART · pending ACK";
+      for (let i=0;i<10;++i) {
+        await new Promise(resolve => setTimeout(resolve,150));
+        const status=await api("display/status");
+        if (!status.pending) { feedback.textContent=status.result; break; }
+        if (i===9) feedback.textContent=l("iotWaiting");
+      }
+    } catch { feedback.textContent=l("request_failed"); }
+    finally { gameCommandPending=false; await refreshGame(); }
+  });
+  setInterval(() => {
+    if (!session?.authenticated || document.hidden) return;
+    if (page==="games") void refreshGame();
+  },1500);
   async function sendDisplay(command,value,revision) {
     const feedback = $("display-message");
     try {

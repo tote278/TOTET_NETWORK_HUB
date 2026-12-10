@@ -1,4 +1,5 @@
 #include "display_master.h"
+#include "iot_link.h"
 #include "dns_service.h"
 #include "driver/uart.h"
 #include "esp_random.h"
@@ -21,6 +22,8 @@ typedef struct {
     display_settings_t settings;
     uint8_t render[DISPLAY_RENDER_BYTES];
     uint64_t rendered_at;
+    uint64_t sampled_at;
+    iot_sample_t sample;
 } display_snapshot_t;
 
 static portMUX_TYPE state_lock=portMUX_INITIALIZER_UNLOCKED;
@@ -60,7 +63,7 @@ static void receive(const totet_uart_frame_t *f,display_replay_t *peer,uint64_t 
         portENTER_CRITICAL(&state_lock);
         snapshot.capabilities=display_read_u32(f->payload+1);
         snapshot.online=true;
-        if (old!=f->boot_id) { snapshot.key=0xff; snapshot.state_received=false; snapshot.rendered_at=0; }
+        if (old!=f->boot_id) { snapshot.key=0xff; snapshot.state_received=false; snapshot.rendered_at=0; snapshot.sampled_at=0; }
         portEXIT_CRITICAL(&state_lock);
         *seen=now_ms();
         return;
@@ -73,7 +76,13 @@ static void receive(const totet_uart_frame_t *f,display_replay_t *peer,uint64_t 
         result(f->type==TOTET_UART_ACK?"applied":"rejected");
         return;
     }
-    if (f->type==TOTET_UART_KEY_EVENT && f->length==2 && f->payload[0]<16 && f->payload[1]<=1) {
+    if (f->type==TOTET_UART_IOT_SAMPLE) {
+        iot_sample_t value;
+        if (!iot_sample_decode(f->payload,f->length,&value)) return;
+        portENTER_CRITICAL(&state_lock);
+        if (snapshot.capabilities & IOT_CAPABILITY) { snapshot.sample=value; snapshot.sampled_at=*seen; }
+        portEXIT_CRITICAL(&state_lock);
+    } else if (f->type==TOTET_UART_KEY_EVENT && f->length==2 && f->payload[0]<16 && f->payload[1]<=1) {
         portENTER_CRITICAL(&state_lock);
         snapshot.key=f->payload[0]; snapshot.long_press=f->payload[1];
         portEXIT_CRITICAL(&state_lock);
@@ -103,6 +112,7 @@ static void transport(void *context)
     const uint32_t boot=esp_random()|1u;
     uint16_t sequence=0;
     uint64_t last_tick=0, last_seen=0, last_send=0;
+    uint64_t last_iot=0;
     unsigned retries=0;
     totet_uart_frame_t pending={0};
     totet_uart_reader_t rx={0};
@@ -137,6 +147,14 @@ static void transport(void *context)
             }
             continue;
         }
+        if (online && now-last_iot>=1000) {
+            last_iot=now;
+            portENTER_CRITICAL(&state_lock);
+            const bool supported=(snapshot.capabilities & IOT_CAPABILITY)!=0;
+            portEXIT_CRITICAL(&state_lock);
+            const uint8_t version=IOT_SAMPLE_VERSION;
+            if (supported) send_data(boot,&sequence,TOTET_UART_IOT_REQUEST,&version,1);
+        }
         if (now-last_tick<Heartbeat) continue;
         last_tick=now;
         if (!online) {
@@ -165,6 +183,68 @@ static void transport(void *context)
     }
 }
 
+cJSON *display_master_iot(void)
+{
+    portENTER_CRITICAL(&state_lock);
+    const display_snapshot_t state=snapshot;
+    portEXIT_CRITICAL(&state_lock);
+    cJSON *root=cJSON_CreateObject();
+    if (!root) return NULL;
+    const bool supported=state.online && (state.capabilities&IOT_CAPABILITY);
+    const uint64_t age=now_ms()-state.sampled_at;
+    cJSON_AddBoolToObject(root,"online",state.online);
+    cJSON_AddBoolToObject(root,"supported",supported);
+    cJSON_AddBoolToObject(root,"fresh",supported && state.sampled_at && age<3500);
+    if (!supported || !state.sampled_at) return root;
+    const iot_sample_t *s=&state.sample;
+    cJSON_AddNumberToObject(root,"age_ms",age);
+    cJSON_AddNumberToObject(root,"period_ms",1000);
+    const char *names[]={"joystick","environment","color"};
+    const char *states[]={"disabled","unverified","ready","stale","error"};
+    cJSON *items[3];
+    for (unsigned i=0;i<3;++i) {
+        items[i]=cJSON_AddObjectToObject(root,names[i]);
+        const unsigned status=(age>=3500 && s->state[i]!=IOT_DISABLED) ? IOT_STALE : s->state[i];
+        cJSON_AddStringToObject(items[i],"state",states[status]);
+        cJSON_AddNumberToObject(items[i],"error",s->errors[i]);
+    }
+    if (age>=3500) return root;
+    cJSON *game=cJSON_AddObjectToObject(root,"game");
+    cJSON_AddNumberToObject(game,"state",s->game_state);
+    cJSON_AddNumberToObject(game,"kind",s->game_kind);
+    cJSON_AddNumberToObject(game,"score",s->game_score);
+    cJSON_AddNumberToObject(game,"trail_high",s->game_high[0]);
+    cJSON_AddNumberToObject(game,"loop_high",s->game_high[1]);
+    if (s->state[0]==IOT_UNVERIFIED || (s->valid&IOT_JOYSTICK)) {
+        cJSON_AddNumberToObject(items[0],"raw_x",s->raw_x);
+        cJSON_AddNumberToObject(items[0],"raw_y",s->raw_y);
+        cJSON_AddNumberToObject(items[0],"x",s->x);
+        cJSON_AddNumberToObject(items[0],"y",s->y);
+        cJSON_AddNumberToObject(items[0],"direction",s->direction);
+        cJSON_AddBoolToObject(items[0],"switch_enabled",s->enabled&IOT_SWITCH);
+        cJSON_AddNumberToObject(items[0],"button_sequence",s->button_sequence);
+        cJSON_AddNumberToObject(items[0],"button_event",s->button_event);
+    }
+    if (s->valid&IOT_ENVIRONMENT) {
+        cJSON_AddNumberToObject(items[1],"temperature_c",s->temperature_tenths/10.0);
+        cJSON_AddNumberToObject(items[1],"humidity_pct",s->humidity_tenths/10.0);
+        cJSON_AddNumberToObject(items[1],"sample_age_ms",s->environment_age_ms+age);
+        cJSON_AddNumberToObject(items[1],"sample_id_ms",s->environment_uptime_ms);
+    }
+    if (s->valid&IOT_COLOR) {
+        const char *channels[]={"red_hz","green_hz","blue_hz","clear_hz"};
+        for (unsigned i=0;i<4;++i) cJSON_AddNumberToObject(items[2],channels[i],s->hz[i]);
+        cJSON_AddNumberToObject(items[2],"sample_age_ms",s->color_age_ms+age);
+        cJSON_AddBoolToObject(items[2],"calibrated",s->color_calibrated);
+        if (s->color_calibrated) {
+            cJSON_AddNumberToObject(items[2],"r",s->rgb[0]);
+            cJSON_AddNumberToObject(items[2],"g",s->rgb[1]);
+            cJSON_AddNumberToObject(items[2],"b",s->rgb[2]);
+        }
+    }
+    return root;
+}
+
 esp_err_t display_master_start(void)
 {
     uart_config_t config={.baud_rate=115200,.data_bits=UART_DATA_8_BITS,.parity=UART_PARITY_DISABLE,
@@ -188,6 +268,8 @@ esp_err_t display_master_queue(uint8_t type,const uint8_t *data,size_t length)
     display_settings_t validate={0};
     if (type==TOTET_UART_CONFIG_UPDATE) {
         if (!display_validate_config(data,length)) return ESP_ERR_INVALID_ARG;
+    } else if (type==TOTET_UART_GAME_COMMAND) {
+        if (!iot_game_command_valid(data,length)) return ESP_ERR_INVALID_ARG;
     } else if (!display_apply(&validate,type,data,length)) return ESP_ERR_INVALID_ARG;
     if (!commands) return ESP_ERR_INVALID_STATE;
     totet_uart_frame_t f={.type=type,.length=length};
@@ -195,7 +277,8 @@ esp_err_t display_master_queue(uint8_t type,const uint8_t *data,size_t length)
     portENTER_CRITICAL(&state_lock);
     const bool studio=type==TOTET_UART_CONFIG_UPDATE && data[0]>=DISPLAY_STUDIO_SETTINGS;
     const bool ready=snapshot.online && snapshot.state_received && !snapshot.pending &&
-        (!studio || (snapshot.capabilities & DISPLAY_CAP_STUDIO));
+        (!studio || (snapshot.capabilities & DISPLAY_CAP_STUDIO)) &&
+        (type!=TOTET_UART_GAME_COMMAND || (snapshot.capabilities & IOT_CAPABILITY));
     if (ready) { snapshot.pending=true; snapshot.result="pending"; }
     portEXIT_CRITICAL(&state_lock);
     if (!ready) return ESP_ERR_INVALID_STATE;

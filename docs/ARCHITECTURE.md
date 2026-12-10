@@ -13,7 +13,7 @@
 
 DNS IPv4 UDP/TCP 53 trên STA, truy vấn kiểu chuẩn có một question. Request tối đa 1232 byte, response upstream TCP tối đa 4096 byte, ba worker. Cache 20 slot base hoặc 96 khi có PSRAM. Thống kê lưu 24 bucket giờ kể từ boot, theo dõi tối đa 16 domain bị chặn và 24 IP, Query Log 32 mục. Failover yêu cầu DHCP cấp upstream thứ hai khác địa chỉ thứ nhất.
 
-V0.3 dành cho discovery LAN, Wi‑Fi overlap, Wake-on-LAN và endpoint monitor. V0.4 dành cho MQTT, telemetry và Robotics Monitor chỉ đọc. V0.5 thêm OTA/bảo mật, backup, lưu trữ và DNS mã hóa.
+V0.3 dành cho discovery LAN, Wi‑Fi overlap, Wake-on-LAN và endpoint monitor. Yêu cầu tổng hợp V0.4 ưu tiên ngoại vi, game, Bluetooth/offline và automation theo thứ tự trong checkpoint.
 
 
 ## Bổ sung V0.2.1
@@ -25,3 +25,9 @@ TCI1 dùng hostname đảo byte, front-coding theo block 16 và thư mục offse
 MASTER tiếp tục sở hữu Wi-Fi, REST, quản trị và DNS. Lớp runtime kiểm tra lại lọc tại thời điểm publish và tách generation của mạng khỏi revision cache khi policy chuyển trạng thái. Host compiler xử lý feed đã ghim và loại rule có điều kiện trình duyệt trước khi đưa vào DNS. [AdBlock Engine](ADBLOCK_ENGINE.md) · [Blocklist](BLOCKLIST_MANAGEMENT.md).
 
 `shared/uart` cung cấp wire codec và kiểm protocol, key mapping, preset. MASTER dev.2 chạy UART ở task riêng và qua REST trả status/revision từ SLAVE. SLAVE Arduino tự nhận phím, render và lưu cấu hình. Cả hai đã qua build, còn phiên thử thật hai board. Browser Shield nằm ở `browser_extension/` và không yêu cầu thay DNS/flash. [Giao thức](MASTER_SLAVE_PROTOCOL.md) · [Smart Display](SMART_DISPLAY.md) · [Browser Shield](BROWSER_SHIELD.md).
+
+## V0.4 alpha.1
+
+SLAVE giữ vòng lặp ưu tiên UART và keypad, chỉ một renderer ghi MAX7219. `peripherals.cpp` lập lịch ADC mỗi 20 ms, RMT DHT11 mỗi ≥2,5 giây và bốn cửa sổ PCNT cho TCS3200. RMT/PCNT thu tín hiệu phần cứng và vòng lặp kiểm kết quả theo deadline. Cấu hình/slave calibration ghi một blob theo thao tác người vận hành vào `totet-iot`. Joy state mặc định `unverified` đến khi kiểm đầu vào. Game có bước logic 105/160/230 ms, dùng mảng thân 256 ô, tối đa ba bước bắt kịp/vòng và render dùng framebuffer chung. Game mode giữ nguyên preset nền khi chơi.
+
+MASTER nhận `IOT_SAMPLE` đã kiểm schema sau khi thấy capability `0x40`. `IOT_REQUEST` tối đa mỗi giây và game command dùng hàng đợi/ACK/NACK hiện có. Mẫu cũ không xuất số đo lên UI. Preview game chỉ poll khi xem trang, đọc framebuffer xác nhận từ kênh display đang có. RGB dùng task riêng sở hữu LEDC, queue một công việc, thời hạn auto-off và duty 0 khi tắt. REST mới nằm sau xác thực quản trị và kiểm CSRF cho lệnh ghi. [UART](MASTER_SLAVE_PROTOCOL.md) · [Kiểm ngoại vi](PERIPHERAL_TEST_GUIDE.md) · [Phát triển game](GAME_DEVELOPMENT.md)

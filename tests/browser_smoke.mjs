@@ -137,6 +137,15 @@ try {
   await evaluate(el("display-order") + ".value='3321'; " + el("display-order") + ".dispatchEvent(new Event('input'))");
   assert.equal(await evaluate(el("display-order") + ".getAttribute('aria-invalid')"),"true");
 
+  await goto("peripherals");
+  await waitFor(el("peripheral-status") + ".textContent.includes('V0.4')", "simulator labels telemetry unavailable");
+  assert.equal(await evaluate(el("rgb-controls") + ".disabled"),true);
+  assert.equal(await evaluate(el("iot-color-swatch") + ".hidden"),true);
+  assert.equal(await evaluate(el("environment-values") + ".textContent.includes('°C')"),false);
+  await goto("games");
+  await waitFor(el("game-status") + ".textContent.includes('V0.4')", "game controls wait for an actual board");
+  assert.equal(await evaluate(el("game-controls")+".disabled"),true);
+
   await goto("queries");
   await waitFor(el("query-table") + ".textContent.includes('No data yet')", "empty query log");
   await evaluate("location.hash = 'ota'");

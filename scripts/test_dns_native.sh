@@ -3,7 +3,8 @@ set -euo pipefail
 ulimit -c 0
 binary=$(mktemp /tmp/totet-dns.XXXXXXXX)
 fixture=$(mktemp /tmp/totet-compact.XXXXXXXX)
-trap 'unlink "$binary"; unlink "$fixture"' EXIT
+wire=$(mktemp /tmp/totet-iot.XXXXXXXX)
+trap 'unlink "$binary"; unlink "$fixture"; unlink "$wire"' EXIT
 include=(-I components/dns_core/include)
 options=(-std=c11 -Wall -Wextra -Werror)
 core=components/dns_core/dns_core.c
@@ -43,9 +44,19 @@ gcc "${options[@]}" -I shared/uart -O1 -g -fsanitize=address,undefined -no-pie \
     tests/display_runtime_test.c shared/uart/display_link.c -o "$binary"
 "$binary"
 g++ -std=c++11 -Wall -Wextra -Werror -Islave/src -O1 -g -fsanitize=address,undefined -no-pie \
-    tests/display_model_test.cpp slave/src/display_model.cpp -o "$binary"
+    tests/display_model_test.cpp slave/src/display_model.cpp slave/src/display_font.cpp -o "$binary"
 "$binary"
 g++ -std=c++11 -Wall -Wextra -Werror -Itests/stubs -Islave/src -Ishared/uart \
     -O1 -g -fsanitize=address,undefined -no-pie \
     tests/display_spi_test.cpp slave/src/screen.cpp slave/src/display_model.cpp -o "$binary"
+"$binary"
+gcc "${options[@]}" -Ishared/uart -O1 -g -fsanitize=address,undefined -c slave/src/display_wire.c -o "$wire"
+g++ -std=c++11 -Wall -Wextra -Werror -Ishared/uart -Islave/src -O1 -g -fsanitize=address,undefined -no-pie \
+    tests/peripheral_model_test.cpp slave/src/peripheral_model.cpp "$wire" -o "$binary"
+"$binary"
+gcc "${options[@]}" -Icomponents/rgb_light/include -O1 -g -fsanitize=address,undefined -no-pie \
+    tests/rgb_model_test.c components/rgb_light/rgb_model.c -o "$binary"
+"$binary"
+g++ -std=c++11 -Wall -Wextra -Werror -Islave/src -O1 -g -fsanitize=address,undefined -no-pie \
+    tests/game_engine_test.cpp slave/src/game_engine.cpp slave/src/display_model.cpp -o "$binary"
 "$binary"
