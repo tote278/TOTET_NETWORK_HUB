@@ -1,0 +1,55 @@
+{
+  "environment": "host CPython, strings excluded from measured index memory",
+  "measurements": [
+    {
+      "domains": 10000,
+      "queries_per_sample": 50000,
+      "runs": 5,
+      "results": [
+        {
+          "strategy": "hash_set",
+          "median_ns_per_query": 86,
+          "index_build_peak_bytes": 655624,
+          "expected_hits": 24997
+        },
+        {
+          "strategy": "sorted_index",
+          "median_ns_per_query": 267,
+          "index_build_peak_bytes": 80072,
+          "expected_hits": 24997
+        },
+        {
+          "strategy": "bloom_with_sorted_exact",
+          "median_ns_per_query": 1244,
+          "index_build_peak_bytes": 95947,
+          "expected_hits": 24997
+        }
+      ]
+    },
+    {
+      "domains": 100000,
+      "queries_per_sample": 50000,
+      "runs": 5,
+      "results": [
+        {
+          "strategy": "hash_set",
+          "median_ns_per_query": 97,
+          "index_build_peak_bytes": 6291720,
+          "expected_hits": 25003
+        },
+        {
+          "strategy": "sorted_index",
+          "median_ns_per_query": 376,
+          "index_build_peak_bytes": 800072,
+          "expected_hits": 25003
+        },
+        {
+          "strategy": "bloom_with_sorted_exact",
+          "median_ns_per_query": 1353,
+          "index_build_peak_bytes": 950939,
+          "expected_hits": 25003
+        }
+      ]
+    }
+  ]
+}

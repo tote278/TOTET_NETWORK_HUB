@@ -1,0 +1,35 @@
+{
+  "at": "2026-12-09T14:21:15.330326+07:00",
+  "host_only": "Python MemoryNor",
+  "source_sha256": "6b2233d01e134a2c24214293dd15c68c313af30ace2d6cc5f5d483f4a0882d3a",
+  "slot_bytes": 3145728,
+  "cases": [
+    {
+      "domains": 50000,
+      "bytes": 719202,
+      "spare_bytes": 2426526,
+      "host_install_ms": 154.567,
+      "erased_sectors_per_complete_install": 177,
+      "recover_torn_commit": "PASS",
+      "recover_corrupt_payload": "PASS"
+    },
+    {
+      "domains": 100000,
+      "bytes": 1392667,
+      "spare_bytes": 1753061,
+      "host_install_ms": 342.763,
+      "erased_sectors_per_complete_install": 342,
+      "recover_torn_commit": "PASS",
+      "recover_corrupt_payload": "PASS"
+    },
+    {
+      "domains": 200000,
+      "bytes": 2698219,
+      "spare_bytes": 447509,
+      "host_install_ms": 630.947,
+      "erased_sectors_per_complete_install": 660,
+      "recover_torn_commit": "PASS",
+      "recover_corrupt_payload": "PASS"
+    }
+  ]
+}

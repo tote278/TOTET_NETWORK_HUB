@@ -1,0 +1,20 @@
+{
+  "light": {
+    "sources": ["OISD Small"],
+    "consensus": false
+  },
+  "balanced": {
+    "sources": ["OISD Small", "AdGuard DNS Filter", "ABPVN AdGuard"],
+    "local": "comic-staged.txt",
+    "consensus": true
+  },
+  "aggressive": {
+    "sources": ["HaGeZi Pro++", "AdGuard DNS Filter", "OISD Small", "EasyPrivacy", "EasyList"],
+    "consensus": false
+  },
+  "vietnam-reading": {
+    "sources": ["ABPVN AdGuard", "OISD Small", "AdGuard DNS Filter"],
+    "local": "comic-staged.txt",
+    "consensus": false
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "environment": "WSL Linux native C, GCC -O2; per-query clock calls included",
+  "source_sha256": "cc5dc3789a79e52e5db1e4c961d2c90688d9814f78a8635e77e967b637908e84",
+  "unique_domains": 80607,
+  "duplicate_rules": 0,
+  "rejected": 15,
+  "larger_index_bytes": {
+    "5000": 60830,
+    "20000": 233545,
+    "50000": 571356
+  },
+  "results": [
+    {
+      "profile": "base",
+      "limit_bytes": 32768,
+      "baseline_profile_domain_limit": 256,
+      "domains": 2536,
+      "queries": 20000,
+      "baseline": {
+        "index_bytes": 100898,
+        "stored_bytes": 60321,
+        "import_ns": 601614,
+        "p50_ns": 312,
+        "p95_ns": 602,
+        "p99_ns": 808,
+        "queries_per_second": 2594835,
+        "false_positive": 0,
+        "false_negative": 0
+      },
+      "compact": {
+        "index_bytes": 32766,
+        "stored_bytes": 32766,
+        "import_ns": 557406,
+        "p50_ns": 827,
+        "p95_ns": 2356,
+        "p99_ns": 3085,
+        "queries_per_second": 870455,
+        "false_positive": 0,
+        "false_negative": 0
+      }
+    },
+    {
+      "profile": "psram",
+      "limit_bytes": 65536,
+      "baseline_profile_domain_limit": 2048,
+      "domains": 5424,
+      "queries": 20000,
+      "baseline": {
+        "index_bytes": 213130,
+        "stored_bytes": 126345,
+        "import_ns": 1453215,
+        "p50_ns": 346,
+        "p95_ns": 660,
+        "p99_ns": 838,
+        "queries_per_second": 2383117,
+        "false_positive": 0,
+        "false_negative": 0
+      },
+      "compact": {
+        "index_bytes": 65536,
+        "stored_bytes": 65536,
+        "import_ns": 1190869,
+        "p50_ns": 877,
+        "p95_ns": 2257,
+        "p99_ns": 2949,
+        "queries_per_second": 896928,
+        "false_positive": 0,
+        "false_negative": 0
+      }
+    }
+  ]
+}

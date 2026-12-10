@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>TOTET Network Hub</title>
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <script src="/js/dashboard.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#content" data-l="skip">Đến nội dung</a>
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="#overview">
+      <span class="brand-icon" data-icon="hub"></span>
+      <span><strong>TOTET</strong><small>NETWORK HUB</small></span>
+    </a>
+    <nav id="nav" aria-label="Menu"></nav>
+    <div class="sidebar-foot"><span class="device-icon" data-icon="chip"></span><div><strong>ESP32-S3</strong><small id="side-version">—</small></div></div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <button class="icon-btn mobile-menu" id="menu" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Menu" data-icon="menu"></button>
+      <div class="breadcrumb"><span>TOTET Hub</span><span class="slash">/</span><strong id="crumb">Tổng quan</strong></div>
+      <div class="top-actions">
+        <span class="mode badge" id="mode" hidden><span class="dot"></span><span id="mode-label">SIMULATION MODE</span></span>
+        <button id="language" class="text-btn" type="button" lang="en" aria-label="Switch to English">EN</button>
+        <button id="theme" class="icon-btn" type="button" aria-label="Đổi giao diện" data-icon="sun"></button>
+      </div>
+    </header>
+
+    <main id="content" tabindex="-1">
+      <p class="notice" id="connection-error" role="alert" hidden><span data-l="connectionError">Không kết nối được với Hub.</span> <button class="text-btn" type="button" id="retry" data-l="retry">Thử lại</button></p>
+      <p id="initial-loading" class="notice" role="status" data-l="loading">Đang tải…</p>
+      <section id="auth" class="panel auth-panel" hidden>
+        <div class="brand-icon large" data-icon="lock"></div>
+        <h1 id="auth-title">Đăng nhập quản trị</h1>
+        <p id="auth-help" class="muted"></p>
+        <form id="auth-form">
+          <label><span data-l="password">Mật khẩu</span><input type="password" name="password" required maxlength="64" autocomplete="current-password"></label>
+          <button type="submit" class="primary" id="auth-submit">Đăng nhập</button>
+        </form>
+        <p id="auth-msg" class="feedback" role="alert"></p>
+      </section>
+
+      <div id="console" hidden>
+        <div class="page-head">
+          <div><p class="eyebrow" id="page-context"></p><h1 id="page-title"></h1><p class="muted" id="page-subtitle"></p></div>
+          <div class="page-actions">
+            <button type="button" class="outline" id="quick-dns" hidden></button>
+            <button type="button" class="outline" id="refresh"><span data-icon="rotate"></span><span data-l="refresh">Làm mới</span></button>
+          </div>
+        </div>
+        <div class="signal-strip" id="signals"></div>
+        <p class="notice" id="wifi-error" role="status" data-l="wifiLost" hidden>Mất Wi-Fi. DNS tạm ngừng phục vụ.</p>
+        <p class="feedback quick-feedback" id="quick-feedback" role="status"></p>
+
+        <div data-page="overview" id="overview">
+          <section aria-label="DNS" class="metrics" id="metrics"></section>
+          <div class="duo">
+            <section class="panel chart-panel">
+              <div class="section-head"><div><h2 data-l="traffic">Lưu lượng DNS</h2><p data-l="trafficNote">Truy vấn theo giờ, theo thời gian chạy của Hub</p></div>
+                <div class="segment" aria-label="Chart range"><button id="range-12" type="button" aria-pressed="false">12h</button><button id="range-24" type="button" aria-pressed="true">24h</button></div>
+              </div>
+              <div id="traffic-chart" class="chart"></div>
+              <div class="chart-legend"><span class="dot"></span><span data-l="allowed">Cho phép</span>
+                <span class="dot blocked-dot"></span><span data-l="deny">Chặn</span></div>
+            </section>
+            <section class="panel">
+              <div class="section-head"><div><h2 data-l="topDomains">Tên miền bị chặn</h2><p data-l="topNote">Theo số lượt chặn</p></div><a class="arrow-link" href="#blocks" data-icon="arrow" aria-label="Blocklist"></a></div>
+              <div id="top-domains" class="top-list"></div>
+            </section>
+          </div>
+          <div class="duo lower">
+            <section class="panel">
+              <div class="section-head"><div><h2 data-l="resources">Tài nguyên thiết bị</h2><p data-l="resourcesNote">ESP32-S3 · bộ nhớ và kết nối</p></div><span class="section-icon" data-icon="chip"></span></div>
+              <dl class="detail-grid" id="resources"></dl>
+            </section>
+            <section class="panel">
+              <div class="section-head"><div><h2 data-l="modules">Trạng thái module</h2><p data-l="modulesNote">Dịch vụ theo môi trường chạy</p></div><span class="section-icon" data-icon="layers"></span></div>
+              <div class="module-list" id="modules"></div>
+            </section>
+          </div>
+        </div>
+
+        <section data-page="dns" class="panel page-panel" hidden>
+          <div class="section-head"><div><h2 data-l="dnsControls">Điều khiển DNS</h2><p data-l="simDNS" id="sim-dns-note">Gửi truy vấn thử qua bộ lọc mô phỏng.</p></div></div>
+          <form class="inline-form" id="query-form">
+            <label><span data-l="domain">Tên miền</span><input name="domain" value="ads.example.test" required maxlength="254"></label>
+            <label><span data-l="type">Loại</span><select name="type"><option>A</option><option>AAAA</option><option>HTTPS</option><option>TXT</option><option>MX</option></select></label>
+            <button type="submit" class="primary" data-l="sendQuery">Gửi truy vấn</button>
+          </form>
+          <div class="button-row"><button class="outline" type="button" id="toggle-dns"></button><button class="outline" type="button" id="clear-cache" data-l="clearCache">Xóa cache</button></div>
+          <div class="button-row">
+            <form class="inline-form compact-form" id="pause-form">
+              <label><span data-l="pauseLabel">Thời gian tạm dừng</span><select name="seconds">
+                <option value="300">5 min</option><option value="900">15 min</option><option value="3600">1 h</option>
+              </select></label>
+              <button type="submit" class="outline" data-l="pauseDNS">Tạm dừng</button>
+            </form>
+            <button type="button" class="outline" id="resume-dns" data-l="resumeDNS" hidden>Tiếp tục lọc</button>
+          </div>
+          <p id="dns-result" class="feedback" role="status"></p><dl class="detail-grid" id="dns-detail"></dl>
+          <details class="module-extra">
+            <summary data-l="upstreamConfig">Cấu hình upstream DNS</summary>
+            <p class="muted" id="effective-upstreams"></p>
+            <form class="inline-form" id="upstream-form">
+              <label><span data-l="upstreamSource">Nguồn</span><select name="source"><option value="dhcp">DHCP</option><option value="manual" data-l="upstreamManual">Thủ công</option></select></label>
+              <label><span data-l="upstreamPrimary">IPv4 chính</span><input name="primary" maxlength="15" inputmode="decimal"></label>
+              <label><span data-l="upstreamSecondary">IPv4 dự phòng</span><input name="secondary" maxlength="15" inputmode="decimal"></label>
+              <button type="submit" class="outline" data-l="save">Lưu cấu hình</button>
+            </form>
+            <p class="feedback" role="status" id="upstream-feedback"></p>
+          </details>
+          <h2 class="subheading" data-l="dnsClients">Truy vấn theo IP</h2><div id="dns-clients"></div>
+        </section>
+
+        <section data-page="dns-setup" class="panel page-panel" hidden>
+          <div class="section-head"><div><h2 data-l="dns-setup">Thiết lập DNS</h2></div><span class="section-icon" data-icon="wifi"></span></div>
+          <p id="dns-setup-health" class="feedback" role="status" aria-live="polite"></p>
+          <dl class="detail-grid" id="dns-setup-detail"></dl>
+          <p id="dns-ip-change" class="feedback" role="status"></p>
+          <div class="settings-form">
+            <label><span data-l="dnsDirect">Kiểm tra trực tiếp qua Hub</span><input id="dns-direct-command" readonly></label>
+            <div class="button-row"><button type="button" class="outline" id="dns-direct-select" data-l="dnsDirectSelect" disabled>Chọn lệnh để sao chép</button></div>
+            <p class="muted" data-l="dnsDirectHelp">Chạy lệnh trên máy cùng mạng. Sau khi đổi DNS, thử lại không ghi địa chỉ server để kiểm tra đường mặc định.</p>
+            <label><span data-l="dnsClientEvidence">Đọc báo cáo DNS từ Windows</span><input id="dns-client-evidence" type="file" accept=".json,application/json" disabled></label>
+            <p id="dns-client-status" class="feedback" role="status"></p>
+          </div>
+          <details class="module-extra"><summary>Windows 11</summary><p data-l="dnsStepsWindows"></p></details>
+          <details class="module-extra"><summary>Android</summary><p data-l="dnsStepsAndroid"></p></details>
+          <details class="module-extra"><summary>iOS / iPadOS</summary><p data-l="dnsStepsIos"></p></details>
+          <details class="module-extra"><summary data-l="dnsRouter">Router</summary><p data-l="dnsStepsRouter"></p></details>
+          <details class="module-extra"><summary data-l="dnsSecure">Secure DNS, IPv6 và DNS dự phòng</summary><p data-l="dnsStepsSecure"></p></details>
+          <details class="module-extra"><summary data-l="dnsRestore">Khôi phục DNS cũ</summary><p data-l="dnsStepsRestore"></p></details>
+        </section>
+
+        <section data-page="display" class="panel page-panel" hidden>
+          <div class="section-head"><h2>Smart Display Studio</h2></div>
+          <p id="display-health" class="feedback" role="status"></p>
+          <div class="display-previews">
+            <figure>
+              <figcaption data-l="displaySimPreview">Mô phỏng 32×8</figcaption>
+              <canvas id="display-preview" width="320" height="80" aria-label="Simulated display preview"></canvas>
+              <label><span data-l="displayPreviewSource">Nguồn xem trước</span><select id="display-preview-source"><option value="text" data-l="displayText">Chữ chạy</option><option value="frames" data-l="displayTimeline">Timeline</option><option value="diagnostic" data-l="displayDiagnostic">LED Diagnostic</option></select></label>
+            </figure>
+            <figure>
+              <figcaption data-l="displayConfirmed">Framebuffer SLAVE báo về</figcaption>
+              <canvas id="display-confirmed" width="320" height="80" aria-label="Slave framebuffer sample"></canvas>
+              <output id="display-render-meta"></output>
+            </figure>
+          </div>
+          <fieldset id="display-controls" class="settings-form" disabled>
+            <div class="inline-form">
+              <label><span data-l="displayEffect">Hiệu ứng</span><select id="display-mode" data-display="mode"></select></label>
+              <label><span data-l="displayBrightness">Độ sáng</span><input id="display-brightness" data-display="brightness" type="number" min="0" max="15" value="5"></label>
+              <label><span data-l="displaySpeed">Tốc độ</span><input id="display-speed" data-display="speed" type="number" min="1" max="10" value="4"></label>
+              <label><span data-l="displayPower">Bật đèn</span><input id="display-power" data-display="power" type="checkbox"></label>
+            </div>
+            <form id="display-text-form" class="inline-form">
+              <label><span data-l="displayText">Chữ chạy</span><input id="display-text" maxlength="48" pattern="[ -~]*" autocomplete="off"></label>
+              <button data-l="save" type="submit">Lưu</button>
+            </form>
+            <details class="module-extra"><summary>Pixel art 32×8</summary>
+              <div id="display-pixels" class="display-pixels" role="group" aria-label="32×8 pixel editor"></div>
+              <button type="button" id="display-save-pixels" data-l="save">Lưu</button>
+              <button type="button" id="display-add-frame" data-l="displayAddFrame">Thêm frame</button>
+              <button type="button" id="display-update-frame" data-l="displayUpdateFrame">Cập nhật frame đã chọn</button>
+              <button type="button" id="display-save-frames" data-l="displaySaveFrames">Lưu playlist</button>
+              <button type="button" id="display-clear-frames" data-l="displayClearFrames">Bỏ các frame nháp</button>
+              <output id="display-frame-count" aria-live="polite">0 / 3</output>
+            </details>
+            <details class="module-extra"><summary>Preset</summary>
+              <button type="button" id="display-export" data-l="displayExport">Xuất preset</button>
+              <label><span data-l="displayImport">Nhập preset</span><input id="display-import" type="file" accept=".json,application/json"></label>
+            </details>
+            <details class="module-extra"><summary data-l="displayMapping">Gán phím</summary>
+              <div id="display-mapping" class="inline-form"></div>
+              <button type="button" id="display-save-mapping" data-l="save">Lưu</button>
+            </details>
+          </fieldset>
+          <details class="module-extra">
+            <summary data-l="displayDiagnostic">LED Diagnostic</summary>
+            <div class="inline-form">
+              <label><span data-l="displayPattern">Mẫu LED</span><select id="display-pattern"><option value="1" data-l="displayCorners">Bốn góc</option><option value="2" data-l="displayRows">Quét hàng</option><option value="3" data-l="displayColumns">Quét cột</option><option value="4">1 · 2 · 3 · 4</option><option value="5">ABCD</option><option value="6">TOTET</option></select></label>
+              <button type="button" id="display-run-diagnostic" data-studio-live data-l="displayRunDiagnostic" disabled>Chạy trên LED</button>
+              <button type="button" id="display-stop-diagnostic" data-studio-live data-l="displayStopDiagnostic" disabled>Dừng</button>
+            </div>
+            <div class="inline-form">
+              <label><span data-l="displayRotation">Xoay từng module</span><select id="display-rotation"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></label>
+              <label><span data-l="displayMirror">Lật ngang</span><input type="checkbox" id="display-mirror"></label>
+              <label><span data-l="displayOrder">Thứ tự module (trái → phải)</span><input id="display-order" type="text" value="3210" maxlength="4" pattern="[0-3]{4}"></label>
+              <label><span>FPS</span><input id="display-fps" type="number" min="10" max="60" value="40"></label>
+              <button type="button" id="display-save-orientation" data-studio-live data-l="save" disabled>Lưu</button>
+            </div>
+            <p data-l="displayDinNote">Module 0 nhận DIN trực tiếp. Mẫu kiểm tra chạy trong 45 giây.</p>
+          </details>
+          <details class="module-extra">
+            <summary data-l="displayFont">Font editor 3×5</summary>
+            <div class="inline-form">
+              <label><span data-l="displayGlyph">Ký tự ASCII</span><input id="display-glyph" type="text" value="T" maxlength="1"></label>
+              <button type="button" id="display-save-glyph" data-studio-live data-l="save" disabled>Lưu</button>
+              <button type="button" id="display-reset-glyph" data-studio-live data-l="displayResetGlyph" disabled>Khôi phục ký tự mặc định</button>
+            </div>
+            <div id="display-font-pixels" class="display-pixels display-font-pixels" role="group" aria-label="3×5 glyph editor"></div>
+          </details>
+          <details class="module-extra">
+            <summary data-l="displayTimeline">Timeline</summary>
+            <div id="display-timeline"></div>
+          </details>
+          <p id="display-message" class="feedback" role="status"></p>
+        </section>
+
+        <section data-page="queries" class="panel page-panel" hidden>
+          <div class="section-head"><h2 data-l="recentQueries">Truy vấn gần đây</h2></div>
+          <div class="inline-form query-filters">
+            <label><span data-l="querySearch">Tìm truy vấn</span><input id="query-search" type="search" maxlength="254" placeholder="example.test"></label>
+            <label><span data-l="deviceIP">IP thiết bị</span><select id="query-device"></select></label>
+            <label><span data-l="timeRange">Khoảng thời gian</span><select id="query-range">
+              <option value="0" data-l="allTime">Tất cả</option><option value="300" data-l="lastFive">5 phút qua</option>
+              <option value="3600" data-l="lastHour">1 giờ qua</option><option value="86400" data-l="lastDay">24 giờ qua</option>
+            </select></label>
+          </div>
+          <div id="query-table"></div>
+        </section>
+        <section data-page="blocks" class="panel page-panel" hidden>
+          <div class="section-head"><h2 data-l="rules">Quy tắc lọc theo tên miền</h2></div>
+          <form id="rule-form" class="inline-form">
+            <label><span data-l="domain">Tên miền</span><input name="domain" required maxlength="254" placeholder="example.test"></label>
+            <label><span data-l="list">Danh sách</span><select name="bucket"><option value="blacklist" data-l="deny">Chặn</option><option value="whitelist" data-l="allow">Cho phép</option></select></label>
+            <label><span data-l="match">Khớp</span><select name="mode"><option value="exact" data-l="exact">Chính xác</option><option value="suffix" data-l="suffix">Gồm tên miền con</option></select></label>
+            <button class="primary" type="submit" data-l="add">Thêm</button>
+          </form>
+          <label class="search"><span data-l="findDomain">Tìm tên miền</span><input id="rule-search" type="search" placeholder="example.test"></label>
+          <div class="load-list">
+            <dl class="detail-grid" id="rules-summary"></dl>
+            <form id="import-form" class="inline-form">
+              <label><span data-l="importFile">Tệp danh sách chặn (.txt, .tci)</span><input name="file" type="file" accept=".txt,.tci,text/plain,application/octet-stream" required></label>
+              <button class="outline" type="submit" data-l="replaceList">Thay danh sách</button>
+            </form>
+          </div>
+          <p class="muted" id="empty-rule-help" data-l="emptyRuleHelp" hidden>Chưa có danh sách chặn. Nhập tệp trước khi dùng Hub để lọc DNS.</p>
+          <div class="button-row"><button type="button" class="outline" id="rollback-list" data-l="rollbackImport" hidden>Khôi phục danh sách văn bản</button></div>
+          <p id="rules-msg" class="feedback" role="status"></p><div id="rules-table"></div>
+        </section>
+        <section data-page="devices" class="panel page-panel" hidden><div class="section-head"><h2 data-l="devices">Thiết bị LAN</h2></div><div id="devices-table"></div></section>
+        <section data-page="wifi" class="panel page-panel" hidden><div class="section-head"><h2 data-l="wifi">Wi-Fi Analyzer</h2><button class="outline" type="button" id="scan" data-l="scan">Quét Wi-Fi</button></div><p class="feedback" id="scan-msg" role="status"></p><div id="wifi-table"></div></section>
+        <section data-page="logs" class="panel page-panel" hidden><div class="section-head"><h2 data-l="logs">Nhật ký hệ thống</h2></div><div id="logs-table"></div></section>
+        <section data-page="storage" class="panel page-panel" hidden><div class="section-head"><h2 data-l="storage">Lưu trữ</h2></div><dl id="storage-detail" class="detail-grid"></dl></section>
+        <section data-page="security" class="panel page-panel" hidden>
+          <div class="section-head"><div><h2 data-l="security">Bảo mật</h2><p data-l="sessionNote">Phiên quản trị có hiệu lực 30 phút.</p></div><span class="section-icon" data-icon="lock"></span></div>
+          <button class="outline" type="button" id="logout" data-l="logout">Đăng xuất</button>
+        </section>
+        <section data-page="settings" class="panel page-panel" hidden>
+          <div class="section-head"><div><h2 data-l="networkSettings">Cấu hình mạng</h2><p data-l="dhcp">IPv4 qua DHCP</p></div></div>
+          <p class="feedback" id="wifi-recovery" role="status" hidden></p>
+          <form id="config-form" class="settings-form">
+            <label><span>Hostname</span><input name="hostname" required maxlength="32"></label>
+            <label><span>Wi-Fi SSID</span><input name="wifi_ssid" maxlength="32"></label>
+            <label><span data-l="wifiPassword">Mật khẩu Wi-Fi mới</span><input name="wifi_password" type="password" maxlength="63" autocomplete="new-password"></label>
+            <label class="check"><input name="open_wifi" type="checkbox"><span data-l="openWifi">Kết nối mạng Wi-Fi mở</span></label>
+            <label class="check" id="logging-setting"><input name="dns_logging" type="checkbox"><span data-l="dnsLogging">Ghi nhật ký truy vấn DNS</span></label>
+            <div class="button-row"><button class="primary" type="submit" data-l="save">Lưu cấu hình</button><button class="danger" type="button" id="factory-reset" data-l="factoryReset">Khôi phục gốc</button></div>
+          </form>
+          <p class="feedback" id="config-msg" role="status"></p>
+        </section>
+        <section data-page="sim" class="panel page-panel" hidden>
+          <div class="section-head"><div><h2 data-l="scenarios">Kịch bản mô phỏng</h2><p data-l="scenarioNote">Tái hiện lỗi mạng và phục hồi tại localhost.</p></div></div>
+          <div class="button-row" id="scenarios">
+            <button class="outline" type="button" data-scenario="normal" data-l="normal">Bình thường</button>
+            <button class="outline" type="button" data-scenario="wifi_down" data-l="wifiDown">Mất Wi-Fi</button>
+            <button class="outline" type="button" data-scenario="upstream_down" data-l="upstreamDown">Lỗi upstream</button>
+            <button class="danger" type="button" id="demo-reset" data-l="demoReset">Đặt lại dữ liệu demo</button>
+          </div>
+          <p class="feedback" id="sim-msg" role="status"></p>
+        </section>
+        <section data-page="about" class="panel page-panel" hidden><div class="section-head"><h2>TOTET NETWORK HUB</h2></div><dl class="detail-grid" id="about-detail"></dl></section>
+        <section id="unavailable" class="panel empty page-panel" hidden><span class="section-icon" data-icon="layers"></span><h2 data-l="not_implemented">Chưa triển khai</h2><p data-l="unavailableNote">Module này chưa có dữ liệu trong phiên bản hiện tại.</p></section>
+        <footer class="footer"><span>TOTET NETWORK HUB</span><span id="foot-label"></span></footer>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

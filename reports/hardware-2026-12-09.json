@@ -1,0 +1,32 @@
+{
+  "at": "2026-12-08T17:27:15.943139+00:00",
+  "checks": {
+    "serial_open": {
+      "status": "PASS",
+      "evidence": {
+        "port": "COM20",
+        "baud": 115200
+      }
+    },
+    "boot_serial": {
+      "status": "UNKNOWN",
+      "evidence": []
+    },
+    "watchdog_or_reset_loop": {
+      "status": "UNKNOWN",
+      "evidence": "Observation is bounded"
+    },
+    "device_api": {
+      "status": "BLOCKED",
+      "evidence": "Board has no verified Hub IP for this run"
+    },
+    "dns_integration": {
+      "status": "BLOCKED",
+      "evidence": "Requires a provisioned Hub, an operator-selected query and its IP"
+    },
+    "soak": {
+      "status": "UNKNOWN",
+      "evidence": "Not run"
+    }
+  }
+}

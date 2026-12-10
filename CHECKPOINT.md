@@ -1,0 +1,94 @@
+# Checkpoint · 10/12/2026 · sửa Smart Display
+
+**17:36 UTC+7.** MASTER COM20 ở `192.0.2.108` chạy dev.2. SLAVE COM10 đã ghi và đọc lại app-only `0.3.0-dev.3-display.2`. Người dùng quan sát LED dev.2 chữ loạn và giờ/ngày chưa đúng. Bản `display.1` nhận đúng epoch và mẫu 32×8 nhưng gặp xung đột GPIO19 keypad. `display.2` dùng SPI chỉ ghi trên DIN23, CLK18 và LOAD27.
+
+- **PASS_HOST / PASS_BUILD** Clock UTC+7, ngày đầy đủ, cuộn theo monotonic, SPI FC‑16 và chẩn đoán COM10. 36 Python, native C/C++ kể cả hồi quy không chiếm GPIO19, và Edge qua. MASTER base/N16R8 Studio `display.1` áp dụng riêng, đã xác minh partition và web assets. [Chẩn đoán, hash, phạm vi kiểm](reports/V030_DISPLAY_RELIABILITY.md).
+- **PASS_HARDWARE nạp SLAVE** App `display.2` 310.656 B tại `0x10000`, kiểm digest ROM độc lập và tất cả sector ngoài vùng ghi. Dùng COM10 `keys`, `display`, `diag`, `orient` khi MASTER còn dev.2. [Gói SLAVE](artifacts/release/totet-smart-display-0.3.0-dev.3-display.2-esp32-app-only.zip).
+- **PASS_HARDWARE hiển thị** Người dùng đã xác nhận keypad và đọc được giờ, ngày, chữ trên LED thật. COM10 ghi dấu hai chấm đổi trạng thái, framebuffer đổi phút `17:42 → 17:43` và đủ mẫu quét 32×8. Đối chứng DNS UDP/TCP trên MASTER dev.2 tiếp tục qua. [Bằng chứng](reports/V030_DISPLAY_RELIABILITY.md).
+
+## Checkpoint hai board dev.2 · 17:08
+
+**17:08 UTC+7.** MASTER ESP32-S3 N16R8 COM20 chạy dev.2 ở `192.0.2.108` / `totet-hub.local`. SLAVE ESP32-D0WD-V3 COM10 chạy dev.2. Flash backup SLAVE 4 MiB đã đối chiếu thiết bị và giữ riêng. Cả hai app-only tại `0x10000`, verify ROM lần đọc lại. [Tích hợp và benchmark](reports/V030_HARDWARE_PERFORMANCE.md).
+
+- **PASS_HARDWARE** HELLO, heartbeat, báo nguồn giờ NTP, ACK/NACK, nhận lệnh đổi mode, sáng, tốc độ, power, chữ và pixel qua REST/UART. Xác minh MASTER giữ 6.005 rule, DNS UDP/TCP hoạt động. Windows tạm dùng router trước nạp rồi đã trở về DNS Hub.
+- **FAIL mục tiêu performance** baseline dev.1 500 mẫu mỗi nhóm UDP, p95 21–22 ms nhưng có bốn timeout, TCP blocked chạm stop gate. **PASS_BUILD** dev.3 MIN_MODEM / NONE, có các histogram nội bộ, **BLOCKED** A/B trên board cần phê duyệt gói này. Giữ dev.2 LIVE.
+- **PASS_HOST** Browser Shield 0.3.1 opt-in site, test parser và Edge/Cốc Cốc profile riêng. Chrome branded không qua đường startup flag, kiểm giao diện Load unpacked còn mở. Balanced 7.119 qua review hai rule Việt Nam và bảy hostname bảo vệ, chưa thành active.
+
+## Checkpoint trước tích hợp · 16:37 UTC+7
+
+**16:37 UTC+7 · MASTER COM20 chạy `0.3.0-dev.1` tại `192.0.2.108` / `totet-hub.local`.** App-only viết tại `0x10000` sau khi đối chiếu layout và rollback. Phiên ROM đọc lại xác minh app và vùng bảo vệ. DNS policy gốc 6.005 rule đã khôi phục sau các phép thử. [Kết quả LIVE](reports/V030_LIVE_IMPLEMENTATION.md).
+
+- **PASS_HARDWARE** AdBlock bật lại, cache invalidation, pause/resume/hết hạn, suffix/exception và reboot giữ policy. Ba truy vấn đã forward qua upstream khi pause sắp hết, sau đó trả NXDOMAIN theo policy mới. Balanced 7.119 domain qua import/reboot, rồi rollback 6.005 gốc. Lần thử đua bằng HTTP toggle chưa bắt được overlap. p95 LIVE còn dao động, cold power-cycle và phân rã latency còn UNKNOWN.
+- **PASS_HARDWARE Windows Wi-Fi 23** DNS mặc định `.108`, xóa cache, `a8.net` NXDOMAIN, `example.com` có A/AAAA, Query Log khớp. IPv6 Internet trả HTTP 200, vẫn giữ SLAAC/default route. Wi-Fi tắt riêng DHCPv6 và DNS quảng bá qua RA để loại bypass `fe80::1`, DNS IPv4 đặt duy nhất `.108`. Baseline DHCP ở `.local/v030-implementation/windows-dns-original-settings.json`. Trước flash/reboot kế tiếp dùng `DNS_CLIENT.ps1 -Action Router -InterfaceIndex 23 -Confirm`, rồi Apply khi LIVE. [Cách hoàn nguyên](docs/DNS_SETUP.md).
+- **PASS_BUILD `0.3.0-dev.2`** MASTER base 981.216 B, N16R8 988.704 B, SLAVE Arduino ESP32 306.192 B. UART task, control, Studio, keypad mapping, NVS và tối đa ba frame animation đã có source runtime. MASTER dev.2 và SLAVE chưa nạp. [MASTER N16R8](artifacts/release/totet-0.3.0-dev.2-n16r8.zip) · [SLAVE ESP32](artifacts/release/totet-smart-display-0.3.0-dev.2-esp32.zip).
+- **PASS_HOST / PASS_SIMULATOR** 34 unittest Python, native DNS/UART/display, 20.000 parser mutation, Edge dashboard và 2 test parser extension. Edge unpacked profile riêng qua DNR/ảnh lazy/chuyển chương cho hai fixture. TruyenQQ qua ảnh trang thật hai chương. Goctruyen mở URL chương đúng nhưng chưa thấy ảnh nội dung, kể cả khi tắt extension trong audit. Cốc Cốc default profile cô lập báo Secure DNS `automatic`, profile chính chưa chỉnh. [Browser Shield](docs/BROWSER_SHIELD.md).
+- **BLOCKED** chưa thấy cổng SLAVE thứ hai hoặc sketch V1/AGV được xác thực. Cần đọc nhận diện, backup và duyệt SLAVE trước ghi. Chưa test GPIO, orientation MAX7219, UART hai bo hoặc LED/keypad thật. Không thay bảng phân vùng. TAB1/OTA và Network Tools mở rộng theo [backlog](BACKLOG.md).
+- **File chính** `DNS_CLIENT.ps1`, `components/display_master/`, `shared/uart/display_link.*`, `slave/`, `browser_extension/`, `docs/blocklist-presets.json`, `web/` và báo cáo. Git local `main` chưa có commit. Lệnh test `RUN_TESTS.ps1 -Native -Browser`, `node --test tests/browser_shield.test.mjs`, `node tests/browser_shield_smoke.mjs`. Lệnh build MASTER/SLAVE và rollback ở [Build](docs/BUILD_AND_FLASH.md), [Rollback](docs/ROLLBACK.md) và [hướng dẫn tự sửa](docs/HUONG_DAN_TU_CHINH_SUA.md).
+
+## Checkpoint trước triển khai thực tế · 10/12/2026 · V0.3 dev và RC.4 LIVE
+
+**15:50 UTC+7 · Phase 1 Recovery đã tìm lại Hub.** COM20 vẫn chạy V0.2.2-rc.4. IP đang dùng [192.0.2.108](http://192.0.2.108/), thay cho `.109`, mDNS [`totet-hub.local`](http://totet-hub.local/), MAC STA khớp. Git local `main` chưa có commit. [Bằng chứng hiện trường](reports/ADBLOCK_RELIABILITY_DIAGNOSIS.md).
+
+- **PASS_HARDWARE RC.4** login và REST, PSRAM 8 MiB, heap/stack, DNS UDP/TCP. Policy hiện bật, pause 0, TCI1 6.005 domain và bốn deny riêng. `a8.net` A dương ở upstream và NXDOMAIN ở Hub. Các query mặc định của Windows đang đi qua router. Có thể kiểm DNS Hub bằng server chỉ định mà không gián đoạn laptop.
+- **PASS_HOST / PASS_SIMULATOR** sửa cache khi filter đổi hiệu lực, recheck khi trả lời, compiler phân loại rule trình duyệt và màn hình compact count. 33 unittest, native C với 20.000 mutation, Edge smoke. Phase 3 có codec UART v1 host trong `shared/uart`, chưa tích hợp cổng UART thật.
+- **PASS_BUILD** `0.3.0-dev.1` staged, app base 953.296 B, N16R8 960.480 B. Kiểm app, gzip assets và partition. Mỗi ZIP có manifest, SHA-256, bootloader và partition. [base](artifacts/release/totet-0.3.0-dev.1-base.zip) · [N16R8](artifacts/release/totet-0.3.0-dev.1-n16r8.zip).
+- **Phase 2 PASS_HOST** nguồn chọn lọc ghim SHA ở `docs/blocklist-research-sources.json`, policy thử trang truyện và bảo vệ host thiết yếu ở `filters/custom/`. TAB1 mới đo 25k, đối chiếu 50k/100k/200k cũ. Mẫu 300k vượt slot và cap parser. [Đo host](artifacts/benchmarks/blocklist-v030-host-2026-12-10.json).
+- **FAIL** `.109` và mDNS ở lượt đầu. Đã phục hồi truy cập bằng `.108`, không sửa thiết bị. **UNKNOWN** sự cố bật lại lịch sử có đúng do đua in-flight hay không. **BLOCKED** test toggle, pause, relist, reboot và dev build trên board chờ phê duyệt riêng. **NOT_IMPLEMENTED** UART session/transport, Device Manager/SLAVE display runtime, Browser Shield và Network Tools mở rộng. Sketch V1 chưa tìm được.
+- **File đã sửa** `VERSION`, DNS service/core, compiler, UI summary, native/Python/Edge tests, script chạy native và tài liệu. **File mới** `shared/uart/totet_uart.{h,c}`, `tests/uart_wire_test.c`, `filters/custom/`, manifest nguồn và các hướng dẫn V0.3. [Nhật ký](docs/sessions/2026-12-10.md) · [Tự chỉnh sửa](docs/HUONG_DAN_TU_CHINH_SUA.md).
+- **Lệnh** `powershell -NoProfile -ExecutionPolicy Bypass -File RUN_TESTS.ps1 -Native -Browser`, `BUILD_FIRMWARE.ps1 -Profile base/n16r8` và `PACKAGE_RELEASE.ps1 -Profile base/n16r8` với hai profile chạy riêng. Dùng PlatformIO/WSL/Edge đã cài.
+- **Rollback** RC.4 cũ và backup Flash 16 MiB đã đối chiếu digest. Bản backup có thể chứa bí mật, giữ riêng trong `.local`. Giữ TCI1 đang hoạt động trên board. Bước kế tiếp là tái hiện có kiểm soát trên RC.4 và duyệt N16R8 dev app-only nếu cần, song song xác nhận board/sketch SLAVE. [Rollback](docs/ROLLBACK.md).
+
+## Checkpoint lịch sử · 09/12/2026 · V0.2.2-rc.4 LIVE
+
+Board ESP32-S3 N16R8 COM20 hiện chạy **V0.2.2-rc.4** tại [192.0.2.109](http://192.0.2.109/). Đã nạp app RC.3 theo phê duyệt rồi nạp app RC.4 theo quyền sửa lỗi sau khi tái hiện timeout login RC.3. Bootloader và partition giữ SHA cũ. [Bằng chứng LIVE](reports/LIVE_VALIDATION_2026-12-09.md).
+
+- **PASS board** kết nối bằng cấu hình đã lưu, LIVE REST, mDNS Windows, Host có/không `:80`, auth RC.4, cookie/CSRF và HTTP/DNS UDP/TCP đồng thời lúc login. PBKDF2 10,84 giây, tạo session 0,315 ms. Manual upstream → DHCP, rule tạm và TTL/cache qua. Fixture SSID không tồn tại phục hồi last-known-good.
+- **FAIL lượt TCI1 RC.4 đầu / PASS đo lại**. Lượt đầu HTTP 400 chưa rõ nguyên nhân. Lượt đo lại nhập 6.005 domain trong 887,986 ms theo board, DNS 8/8 trong lúc import, đối chiếu `a8.net` và xác minh NVS sau reboot. Policy khớp snapshot sau rollback. Chưa kích hoạt danh sách hằng ngày.
+- **BLOCKED** cần fixture AP riêng cho sai mật khẩu và DHCP timeout, thiết bị thích hợp cho Android/iOS mDNS, và xác minh các cổng còn lại trước stable/V0.3.
+- **PASS host** 30 unittest, native C gồm vector PBKDF2 120.000 vòng và Edge DNS Setup Assistant. TAB1 NOR đã thử 50k/100k/200k bằng slot 3 MiB. [Artifact RC.4 N16R8](artifacts/release/totet-0.2.2-rc.4-n16r8.zip).
+
+## Trạng thái trước lần nạp RC.3
+
+Board COM20 chạy **V0.2.1** ở [192.0.2.109](http://192.0.2.109/). Candidate **V0.2.2-rc.3** đã chuẩn bị cho base/N16R8, chờ phê duyệt nạp. [Báo cáo Reliability](reports/V022_RELIABILITY.md).
+
+- **PASS board** đăng nhập thực tế, cookie/CSRF, PSRAM 8.388.608 B usable, heap và DNS stack. DNS TTL/cache, exact/suffix/whitelist, pause/resume và TCI1 6.005 rule pass. `a8.net` vẫn dương tại upstream và NXDOMAIN qua Hub sau reboot. TCI1 thử đã rollback, policy khớp bản chụp, `a8.net` qua Hub dương trở lại.
+- **FAIL V0.2.1** hashing đồng bộ làm một lượt login chờ ~10,09 giây và chặn HTTP đồng thời. Ghi lại DHCP có thể làm effective upstream rỗng. Candidate sửa hai lỗi và giữ số vòng PBKDF2. Board đã phục hồi DHCP sau một lần reset đúng COM20.
+- **PASS host/build** state machine Wi-Fi với trial/last-known-good, AP handoff, LOST_IP, retry, telemetry import và mDNS trên STA. Native, Python và Edge qua. [Candidate N16R8](artifacts/release/totet-0.2.2-rc.3-n16r8.zip).
+- **BLOCKED / UNKNOWN** chưa đo auth worker, Wi-Fi lỗi rồi rollback, mDNS Windows/Android, scoped import peak và manual → DHCP trên RC.3. Benchmark warm tải cao và nhiều máy thật còn thiếu. V0.3 chờ board qua gate P0. [Thiết kế TAB1/OTA đã kiểm kích thước](docs/BLOCKLIST_STORAGE.md).
+
+## Bàn giao bản đang chạy trước Reliability Update
+
+Dự án tại `D:\esplocal\TOTET_NETWORK_HUB`. Giữ PlatformIO Core 6.1.18, ESP-IDF 5.5.0 và `espressif32@6.12.0`. Git local đã khởi tạo tại đúng thư mục dự án và chưa có remote. Cả sáu ZIP V0.1.0/V0.2.0/V0.2.1 giữ SHA-256 ban đầu.
+
+## PASS
+
+- Sau provisioning, V0.2.1 N16R8 hoạt động lại tại [http://192.0.2.109/](http://192.0.2.109/). COM20 thu boot 115200; MAC STA khớp địa chỉ LAN, Wi-Fi đã lưu tự kết nối sau reboot, dashboard và REST public trả 200. UDP/TCP A/AAAA PASS. Mẫu 20/20 UDP A, p50/p95/p99 6,489/12,931/20,596 ms. [Bằng chứng phần cứng](reports/HARDWARE_VALIDATION.md).
+- Nạp và xác minh ba ảnh gốc V0.2.1 N16R8 trên COM20 CH343, ESP32-S3 rev v0.2, Flash 16 MB. ROM nhận diện PSRAM 8 MB, serial báo bootloader 5.5.0 và AP `TOTET-SETUP-E491`. Board có layout OTA/SPIFFS cũ. Người dùng phê duyệt đổi sang bảng TOTET sau khi bản sao 16 MiB khớp digest trên board. [Bằng chứng board](reports/HARDWARE_VALIDATION.md).
+- Firmware V0.2.1 build và link cả base lẫn N16R8. Đã đóng gói app, bootloader, partition, manifest và SHA-256. [ZIP base](artifacts/release/totet-0.2.1-base.zip) · [ZIP N16R8](artifacts/release/totet-0.2.1-n16r8.zip).
+- Cơ chế DNS loại IP của Hub và client khỏi upstream, nhận ra truy vấn quay lại trong lúc forward, hỗ trợ manual IPv4 hoặc DHCP. Việc sửa rules/upstream xóa cache. TCI1 hỗ trợ nhập compact ngoài danh sách text, kiểm tra CRC, ngân sách heap và rollback về text đã lưu. Dashboard giữ layout V0.2.0, có cấu hình upstream, import/rollback, cảnh báo danh sách rỗng và tạm dừng cập nhật tab ẩn.
+- PASS 24 unittest Python, native DNS gồm 20.000 ca mutation ASan/UBSan, loopback nhiều client, compact exact, loop policy và Edge. Công cụ host tải HTTPS feed ghim và tạo 3.404 rule base hoặc 6.005 rule N16R8. Prototype A/B đối chiếu exact/suffix cùng phục hồi ở 20k/50k/100k/200k domain trên host. [Test report](reports/TEST_REPORT.md) · [Storage](docs/BLOCKLIST_STORAGE.md).
+- Benchmark cùng dataset thật chứa 2.536 domain trong 32.766 B base và 5.424 trong 65.536 B PSRAM. Mem index giảm 67,5%/69,3% so với sorted pointer/text trên host. Lookup p95 tăng. [Benchmark JSON](artifacts/benchmarks/dns-compact-0.2.1.json).
+
+## FAIL đã xử lý
+
+- V0.2.1 từ chối `Host: IP:80`. Công cụ smoke hiện bỏ cổng mặc định. Firmware V0.2.2-rc.1 chuẩn hóa Host/Origin, đã build và verify N16R8 cùng 25 Python test và native regression. Bản sửa lưu trên máy, board tiếp tục dùng V0.2.1. [Gói sửa](artifacts/release/totet-0.2.2-rc.1-n16r8.zip).
+- ROM sync không reset không thấy dữ liệu. Chuyển board vào bootloader theo workflow nhận diện không ghi, đọc được chip/Flash ID.
+- Trước V0.2.1 router có thể nhận truy vấn Hub gửi ngược và cấp lại ID mới. Bổ sung bộ lọc địa chỉ và theo dõi câu hỏi in-flight. Chưa chứng minh hành vi thực với router/NAT trên board.
+
+## BLOCKED và UNKNOWN
+
+- LIVE dashboard, REST public, STA và UDP/TCP đã xác minh. Lượt kiểm tra API đã xác thực ghi timeout; usable PSRAM, heap/stack, upstream, cache counters và các bài thử policy chưa có bằng chứng. Không cần provisioning lại khi IP hiện vẫn hoạt động.
+- UNKNOWN heap/PSRAM/stack runtime, NVS khi mất điện, scan/reconnect, fault injection trên board và soak 24–72 giờ. Đã chuẩn bị [hardware smoke/soak](scripts/hardware_smoke.py) và API resource diagnostics. Chưa chạy soak.
+- Mục 5–20 nghìn base và 50–100 nghìn N16R8 vẫn là mục tiêu nghiên cứu. 50.000 domain trên dataset hiện cần 571.356 B cho image, vượt NVS DNS 256 KiB hiện tại. Không tăng ngân sách khi chưa đo trên board.
+- Xác minh upload TCI1 vào board, negative cache, DNSSEC, giới hạn per-client, full onboarding, LAN Tools, IoT/Robotics và OTA tiếp tục trong [BACKLOG](BACKLOG.md).
+
+## Handoff
+
+Kiểm tra IP hiện tại và chạy lượt smoke qua phiên quản trị để đo heap/stack, cache và upstream. Tiếp theo thử whitelist, lỗi upstream và blocklist trong LAN thử. Giữ V0.2.1 đang hoạt động, candidate sửa HTTP chờ phê duyệt trước khi nạp. [Hướng dẫn phần cứng và rollback](reports/HARDWARE_VALIDATION.md).
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\RUN_TESTS.ps1 -Native -Browser
+powershell -NoProfile -ExecutionPolicy Bypass -File .\BUILD_FIRMWARE.ps1 -Profile n16r8
+powershell -NoProfile -ExecutionPolicy Bypass -File .\START_SIMULATOR.ps1
+```
+

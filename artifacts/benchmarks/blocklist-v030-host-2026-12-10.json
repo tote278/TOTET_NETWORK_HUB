@@ -1,0 +1,44 @@
+{
+  "environment": "Windows Python; host only",
+  "sample_seed": 20261209,
+  "tci1_6005": {
+    "bytes": 65503,
+    "rules": 6005,
+    "sha256": "e45b0a72b7d74eb343e0612077b09eb746514a54833700fb995368d52e6699a6"
+  },
+  "hagezi_sha256": "6b2233d01e134a2c24214293dd15c68c313af30ace2d6cc5f5d483f4a0882d3a",
+  "tab1_25000": {
+    "domains": 25000,
+    "bundle_bytes": 371132,
+    "slot_spare_bytes": 3823172,
+    "build_ms": 385.395,
+    "build_peak_python_bytes": 5317944,
+    "install_with_validation_ms": 19.172,
+    "exact_checks": 25000,
+    "lookup_sample_size": 15000,
+    "lookup_p50_us": 12.1,
+    "lookup_p95_us": 21.6,
+    "lookup_p99_us": 34.0,
+    "recovery": {
+      "torn_data": "PASS",
+      "torn_metadata": "PASS",
+      "corrupt_active": "PASS"
+    },
+    "nor_slot_bytes": 3145728,
+    "nor_slot_spare_bytes": 2774596,
+    "nor_erase_sectors": 92,
+    "nor_install_ms": 76.191
+  },
+  "tab1_300000": {
+    "eligible_unique_pool": 370331,
+    "used_feeds": [
+      "HaGeZi Pro++",
+      "AdGuard DNS Filter exact anchors"
+    ],
+    "adguard_sha256": "b6aa00a66656252dd9c7c4b59a72e974c1f1bf5dd89bb8d6acaa83b12d88221e",
+    "encoded_bytes": 4244685,
+    "slot_bytes": 3145728,
+    "runtime_parser_cap": 200000,
+    "status": "BLOCKED by prototype cap and slot size"
+  }
+}

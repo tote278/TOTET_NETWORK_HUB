@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>TOTET Browser Shield</title>
+<style>
+body{width:315px;margin:0;padding:16px;color:#eaf2fa;background:#17232f;font:14px system-ui}h1{font-size:17px;margin:0 0 12px}
+label,textarea{display:block;margin:9px 0}button{padding:6px 9px;margin:2px;border:1px solid #72919d;background:#203747;color:inherit;border-radius:4px}
+button:disabled{opacity:.45}textarea{box-sizing:border-box;width:100%;min-height:105px;color:inherit;background:#0d1820;border:1px solid #72919d}
+small,p{color:#b7c9d8}input,button,summary{cursor:pointer}
+</style></head><body>
+<h1>TOTET Browser Shield</h1><p id="site"></p>
+<button id="enable" hidden>Bật bộ lọc cho website này</button>
+<label><input id="paused" type="checkbox"> Tạm dừng trên website này</label>
+<label><input id="reading" type="checkbox"> Reading Shield</label>
+<button id="pick">Chọn phần tử</button><button id="clear">Bỏ phần tử đã chọn</button>
+<details><summary>Rule ABPVN và rule riêng</summary><label for="rules">Dán rule hoặc tải tệp văn bản</label>
+<input id="file" type="file" accept=".txt,text/plain"><textarea id="rules" spellcheck="false" maxlength="192000"></textarea>
+<button id="save">Áp dụng rule</button></details>
+<p id="message" role="status" aria-live="polite"></p><script type="module" src="popup.mjs"></script>
+</body></html>

@@ -1,0 +1,34 @@
+{
+  "source": "https://raw.githubusercontent.com/StevenBlack/hosts/30ecf3ecd9396174674aaa968135c6168864ebf6/hosts",
+  "sha256": "cc5dc3789a79e52e5db1e4c961d2c90688d9814f78a8635e77e967b637908e84",
+  "unique_hostnames": 80609,
+  "environment": "WSL Ubuntu 24.04, GCC host C engine",
+  "results": [
+    {
+      "profile": "base",
+      "capacity": 256,
+      "upload_limit_bytes": 8192,
+      "input_bytes": 5531,
+      "domains": 256,
+      "queries_per_run": 50000,
+      "runs": 5,
+      "hits": 25004,
+      "median_ns_per_query": 319,
+      "build_ns": 63037,
+      "host_index_allocated_bytes": 9628
+    },
+    {
+      "profile": "n16r8",
+      "capacity": 2048,
+      "upload_limit_bytes": 65536,
+      "input_bytes": 48129,
+      "domains": 2048,
+      "queries_per_run": 50000,
+      "runs": 5,
+      "hits": 25009,
+      "median_ns_per_query": 343,
+      "build_ns": 579930,
+      "host_index_allocated_bytes": 80898
+    }
+  ]
+}

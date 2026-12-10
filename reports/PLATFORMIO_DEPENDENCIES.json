@@ -1,0 +1,82 @@
+{
+    "platform":  "espressif32@6.12.0",
+    "core":  "6.1.18",
+    "installedPackages":  [
+                              {
+                                  "package":  "toolchain-riscv32-esp",
+                                  "version":  "14.2.0+20241119",
+                                  "bytes":  2434478234,
+                                  "files":  2256
+                              },
+                              {
+                                  "package":  "toolchain-xtensa-esp-elf",
+                                  "version":  "14.2.0+20241119",
+                                  "bytes":  1301923456,
+                                  "files":  2049
+                              },
+                              {
+                                  "package":  "toolchain-esp32ulp",
+                                  "version":  "1.23800.240113",
+                                  "bytes":  40955681,
+                                  "files":  178
+                              },
+                              {
+                                  "package":  "tool-xtensa-esp-elf-gdb",
+                                  "version":  "11.2.0+20230208",
+                                  "bytes":  80484190,
+                                  "files":  68
+                              },
+                              {
+                                  "package":  "tool-riscv32-esp-elf-gdb",
+                                  "version":  "11.2.0+20220823",
+                                  "bytes":  78428594,
+                                  "files":  63
+                              },
+                              {
+                                  "package":  "framework-espidf",
+                                  "version":  "3.50500.0",
+                                  "bytes":  403331229,
+                                  "files":  24750
+                              },
+                              {
+                                  "package":  "tool-openocd-esp32",
+                                  "version":  "2.1100.20220706",
+                                  "bytes":  6188429,
+                                  "files":  897
+                              },
+                              {
+                                  "package":  "tool-cmake",
+                                  "version":  "3.30.2",
+                                  "bytes":  73991445,
+                                  "files":  3408
+                              },
+                              {
+                                  "package":  "tool-ninja",
+                                  "version":  "1.9.0",
+                                  "bytes":  526338,
+                                  "files":  3
+                              },
+                              {
+                                  "package":  "tool-idf",
+                                  "version":  "1.0.1",
+                                  "bytes":  28115,
+                                  "files":  3
+                              },
+                              {
+                                  "package":  "tool-mconf",
+                                  "version":  "1.4060000.20190628",
+                                  "bytes":  1237508,
+                                  "files":  9
+                              },
+                              {
+                                  "package":  "tool-esp-rom-elfs",
+                                  "version":  "0.0.1+20241011",
+                                  "bytes":  6919119,
+                                  "files":  14
+                              }
+                          ],
+    "installedPackageFileBytes":  4428492338,
+    "downloadedArchiveBytes":  1224934066,
+    "archiveCount":  12,
+    "notes":  "Logical file sizes measured after installation, excluding filesystem allocation and Python cache."
+}

@@ -1,0 +1,47 @@
+# Hướng dẫn tự chỉnh sửa TOTET Network Hub
+
+Làm việc từ `D:\esplocal\TOTET_NETWORK_HUB`. MASTER ESP32-S3 dùng chung dashboard với simulator. SLAVE là project Arduino ESP32 riêng trong `slave/`. Firmware hai phía đã build, còn cần thử chung trên phần cứng.
+
+| Muốn sửa gì | File thực tế | Hàm hoặc cấu hình | Lệnh hoặc cách kiểm |
+| --- | --- | --- | --- |
+| 1. Chữ chạy và font | [SLAVE main.cpp](../slave/src/main.cpp), [model](../slave/src/display_model.cpp), [Studio JS](../web/js/dashboard.js) | `Stored.settings.text`, `ScreenFrame::text()`, `glyphs`, `FontOverrides`. Mỗi ký tự 3×5 với một cột cách. | Native model test, sau đó phím `3` và mẫu `TOTET` trên LED. |
+| 2. Thêm hiệu ứng LED | [screen.cpp](../slave/src/screen.cpp), [display_link.h](../shared/uart/display_link.h), [Studio JS](../web/js/dashboard.js) | Thêm ID vào cuối enum trước `DISPLAY_MODE_COUNT`, thêm nhánh `renderEffect()` và tên cuối `displayModes`. | Test cột 32×8, rồi build hai profile và SLAVE. |
+| 3. Đổi S1–S16 | [display_link.c](../shared/uart/display_link.c), [SLAVE main.cpp](../slave/src/main.cpp) | `display_key()` chứa layout mặc định, `action()` xử lý mapping/long press. Studio lưu 16 slot qua `CONFIG_UPDATE`. | Native key test, rồi kiểm ma trận và đúng một event mỗi nhấn. |
+| 4. Tốc độ và timeline | [SLAVE main.cpp](../slave/src/main.cpp), [model](../slave/src/display_model.cpp) | `render()` giới hạn FPS 10–60. `scrollX()` dùng 4–22 pixel/giây. `timelineFrame()` dùng thời lượng từng frame 100–10.000 ms, tối đa 3 frame. | Native model test. Chỉnh FPS trong LED Diagnostic và thời lượng trong Timeline. |
+| 5. Độ sáng mặc định | [SLAVE main.cpp](../slave/src/main.cpp), [screen.cpp](../slave/src/screen.cpp) | `Stored.settings.brightness`, `screenShow()` đặt thanh ghi MAX7219 0x0A khi thay đổi. | Kiểm min/max và khởi động lại trên MAX7219. |
+| 6. Đổi Wi-Fi MASTER | [Dashboard](../web/js/dashboard.js), [Wi-Fi manager](../components/wifi_manager/wifi_manager.c) | Thẻ Wi-Fi trong dashboard, cập nhật qua `config`. Trial và last-known-good xử lý rollback. | Edge recovery, rồi kiểm AP/STA có phê duyệt. |
+| 7. Thêm domain | [comic-staged.txt](../filters/custom/comic-staged.txt), [protected.txt](../filters/custom/protected.txt) | TXT host là exact, `*.host` là suffix. Whitelist LIVE đứng trước deny/import. | `python -m unittest discover -s tests -p test_blocklist_workflow.py` và query chỉ định Hub. |
+| 8. Tải nguồn mới | [blocklist_workflow.py](../scripts/blocklist_workflow.py), [manifest](blocklist-sources.json) | `fetch()`, `compile_rules()`, profile `base` hoặc `psram`, `--snapshot-dir` kiểm lại SHA. | Case test bộ biên dịch và giải mã file TCI1 trước khi duyệt nhập. |
+| 9. Sửa HTML/CSS | [index.html](../web/index.html), [dashboard.css](../web/css/dashboard.css) | Giữ ID mà `dashboard.js` dùng. Cả simulator và firmware dùng cùng asset. | `node tests/browser_smoke.mjs`, rồi chạy lại build để nhúng gzip. |
+| 10. Màu, font, bố cục | [dashboard.css](../web/css/dashboard.css), [dashboard.js](../web/js/dashboard.js) | Sửa token CSS ở `:root`, theme và breakpoint; label VI/EN ở `labels`. | Edge test desktop/mobile/theme. |
+| 11. Build MASTER | [platformio.ini](../platformio.ini), [BUILD_FIRMWARE.ps1](../BUILD_FIRMWARE.ps1) | `totet-s3-base`, `totet-s3-n16r8`, `VERSION`. | `powershell -NoProfile -ExecutionPolicy Bypass -File BUILD_FIRMWARE.ps1 -Profile n16r8`. |
+| 12. Build SLAVE | [slave/platformio.ini](../slave/platformio.ini), [Smart Display](SMART_DISPLAY.md) | Env `totet-display-esp32`, Arduino. | `pio run -d slave -e totet-display-esp32` trong terminal PlatformIO. |
+| 13. Mở Serial từng board | [Build và Flash](BUILD_AND_FLASH.md), [probe](../scripts/hardware_boot_probe.py) | PlatformIO Devices → Monitor, 115200 cho MASTER. Tìm COM riêng khi SLAVE xuất hiện. | Xem COM20 bằng probe thụ động, giữ DTR/RTS thấp. |
+| 14. Trở về firmware cũ | [Rollback](ROLLBACK.md), [ZIP RC.4](../artifacts/release/totet-0.2.2-rc.4-n16r8.zip) | Kiểm manifest/SHA và profile; chỉ chọn luồng ghi đã duyệt. | Sau lần ghi được duyệt, kiểm IP, version, NVS và DNS. |
+| 15. Backup cấu hình | [Rollback](ROLLBACK.md), [API](API_REFERENCE.md) | Giữ policy snapshot, TXT/TCI1 gốc và SHA. Không dùng bản preview thay cho toàn bộ list. | Kiểm số rule và query đối chứng sau khi khôi phục. |
+| 16. Đọc log UART | [Giao thức](MASTER_SLAVE_PROTOCOL.md), [MASTER](../components/display_master/display_master.c), [SLAVE](../slave/src/main.cpp) | `transport()` và `receive()` xử lý frame, `display/status` cho ACK/offline. UART ứng dụng tách serial console. | Native test CRC, resync, replay và bàn test hai board. |
+| 17. Chẩn đoán DNS | [Troubleshooting](TROUBLESHOOTING.md), [DNS service](../components/dns_service/dns_service.c) | `worker()`, `filtering_locked()`, listener/upstream, `dns_service_stats()`. | A/AAAA và TCP với `-Server <IP-Hub>`, so với resolver mặc định. |
+| 18. Windows về DHCP DNS | [DNS_CLIENT.ps1](../DNS_CLIENT.ps1), [DNS Setup](DNS_SETUP.md) | `Reset -InterfaceIndex 23 -RestoreIpv6Dns -Confirm` khôi phục baseline Wi-Fi hiện tại. | `Get-DnsClientServerAddress -InterfaceAlias 'Wi-Fi'`; xác minh AAAA và kết nối IPv6. |
+| 19. Bàn giao cho AI khác | [AGENTS](../AGENTS.md), [Checkpoint](../CHECKPOINT.md), [Backlog](../BACKLOG.md), [Nhật ký 10/12](sessions/2026-12-10.md) | Kiểm quyền phần cứng mới nhất và báo cáo `PASS` theo môi trường. | Chạy lệnh ở checkpoint và đối chiếu artifact theo phiên bản. |
+| 20. Thêm cú pháp filter Chromium | [filters.mjs](../browser_extension/filters.mjs), [worker.mjs](../browser_extension/worker.mjs), [reader.js](../browser_extension/reader.js) | `compileShield()`, `urlRule()`, `activeSites()` và `reconcile()`. Kiểm phạm vi initiator và giữ ngoại lệ. | `node --test tests/browser_shield.test.mjs` và `node tests/browser_shield_smoke.mjs` trên profile cô lập. |
+| 21. Đo DNS và Wi‑Fi | [dns_service.c](../components/dns_service/dns_service.c), [wifi_manager.c](../components/wifi_manager/wifi_manager.c) | `record_performance()`, GET `dns/performance`, build `TOTET_WIFI_PERF=min/none`. | `python -m scripts.dns_latency_bench --help`; native histogram trong `scripts/test_dns_native.sh`. |
+| 22. LED orientation | [model](../slave/src/display_model.cpp), [SPI](../slave/src/screen.cpp) | `Orientation`, `mapDigits()` và `sendDigit()`. `order` liệt kê module từ trái sang phải, module 0 sát DIN. | Chạy bốn góc, quét hàng/cột và `1 2 3 4` trước khi đọc chữ. |
+| 23. Đồng hồ/ngày | [MASTER UART](../components/display_master/display_master.c), [SLAVE model](../slave/src/display_model.cpp), [SLAVE render](../slave/src/main.cpp) | `TIME_SYNC` gửi epoch UTC theo giây. `ClockState` giữ thời gian bằng monotonic timer, `labels()` đổi UTC+7. | Phím `1` xem HH:MM và dấu hai chấm, phím `2` xem ngày cuộn. COM10 `display` hiển thị epoch, tuổi đồng bộ và framebuffer. |
+
+### Kiểm LED với MASTER dev.2
+
+SLAVE COM10 đang chạy bản app-only `display.2`. Dùng Serial Monitor **COM10 115200** và lệnh kết thúc bằng LF. `keys` đọc cột keypad, khi thả hết phím trạng thái chuẩn là `idle=0xf`. `display` đọc epoch, tuổi đồng bộ và framebuffer. `diag 1` đến `diag 6` lần lượt chạy bốn góc, quét hàng, quét cột, số module, `ABCD`, `TOTET`. `diag 0` dừng. `orient 0 0 3210` lưu cấu hình mặc định. Tham số là số lần xoay 90°, cờ lật ngang và chuỗi bốn số module theo thứ tự trái sang phải. Ví dụ `0123` dùng khi module nhận DIN nằm bên trái và phép thử số xác nhận thứ tự đó. Phím nhấn bất kỳ cũng thoát mẫu test. Chi tiết artifact và bằng chứng ở [báo cáo hiển thị](../reports/V030_DISPLAY_RELIABILITY.md).
+
+Dashboard cần MASTER bản hỗ trợ Studio mới để gửi orientation, glyph và timeline có thời lượng qua UART. Preview mô phỏng chạy ở trình duyệt. Mẫu SLAVE phản ánh framebuffer mà firmware đã dựng và gửi cho driver SPI. Việc LED lên đúng pixel phải quan sát trên màn hình thật.
+
+## Ví dụ thêm animation và keypad action
+
+Thêm `DISPLAY_DOT` ở cuối enum mode trong `shared/uart/display_link.h`, thêm tên `Dot` tương ứng ở cuối `displayModes`, rồi thêm nhánh sau vào `renderEffect()` trong `slave/src/screen.cpp`. Có thể chạy như dữ liệu bằng editor nếu hiệu ứng chỉ cần tối đa ba frame 32×8.
+
+```cpp
+case DISPLAY_DOT:
+    s.dot(tick % 32, 3);
+    break;
+```
+
+Với phím A, đổi `case 'A': value = DISPLAY_AUTO; break;` trong `display_key()` thành `case 'A': value = DISPLAY_DOT; break;`. Có thể gán trực tiếp A trong Studio sau khi mode mới xuất hiện. Test `renderEffect` ở tick 33 cho một điểm tại cột 1, dòng 3. Test `display_key(&settings,'A')` chọn mode một lần và lặp lại giữ revision. Handler `action()` phát `KEY_EVENT` cho lần nhấn đã debounce. Thêm kiểm tra vào [display_runtime_test.c](../tests/display_runtime_test.c) nếu thay đổi logic phím. [Giao thức UART](MASTER_SLAVE_PROTOCOL.md) · [API và cấu hình](API_REFERENCE.md).

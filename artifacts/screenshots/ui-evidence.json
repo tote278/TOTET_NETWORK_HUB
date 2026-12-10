@@ -1,0 +1,53 @@
+{
+  "contract": "docs/UI_DESIGN.md and simulator functional evidence from tests/browser_smoke.mjs",
+  "targetViewports": [
+    "1440x900",
+    "390x844"
+  ],
+  "accessibility": {
+    "status": "pass",
+    "evidence": "Edge browser confirmed Escape returns focus to the mobile menu button. Forms have associated visible labels, navigation exposes aria-current, and the light/dark renders were inspected for readable text."
+  },
+  "responsive": {
+    "status": "pass",
+    "evidence": "Desktop and mobile smoke captures check no horizontal overflow and verify the sidebar is hidden in the mobile overview."
+  },
+  "contentStates": {
+    "loading": {
+      "status": "pass",
+      "evidence": "Initial response renders a status region until bootstrapping, then Edge smoke waits for the rendered setup gate and main metrics."
+    },
+    "empty": {
+      "status": "pass",
+      "evidence": "Browser saw No data yet in the initial DNS query log."
+    },
+    "error": {
+      "status": "pass",
+      "evidence": "Browser blocked the status endpoint, checked the connection alert, then retried after restoring the endpoint. Also captured an upstream outage."
+    },
+    "partial": {
+      "status": "pass",
+      "evidence": "Browser verified OTA shows the unavailable state and a loss of upstream is visible while the overview remains usable."
+    },
+    "success": {
+      "status": "pass",
+      "evidence": "Browser exercised Wi-Fi scan and selection, settings save, DNS test query and logs."
+    },
+    "permission": {
+      "status": "pass",
+      "evidence": "Browser verified administrator setup at start and the sign-in gate after logout."
+    }
+  },
+  "renderedEvidence": [
+    {
+      "viewport": "1440x900",
+      "artifact": "dashboard-desktop.png",
+      "observation": "Sidebar, metric cards, chart and resource rows visible."
+    },
+    {
+      "viewport": "390x844",
+      "artifact": "dashboard-mobile.png",
+      "observation": "Sidebar closed, two-column metric cards, complete chart labels and persistent mode banner."
+    }
+  ]
+}

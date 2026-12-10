@@ -1,0 +1,409 @@
+#include <Arduino.h>
+#include <Preferences.h>
+#include <esp_timer.h>
+#include "screen.h"
+
+extern "C" {
+#include "display_link.h"
+}
+
+namespace {
+constexpr uint8_t Rows[]={13,14,16,17}, Cols[]={19,21,22,25};
+constexpr char Keys[]="123A456B789C*0#D";
+constexpr uint32_t HeartbeatMs=2000, PeerTimeoutMs=6500, DiagnosticMs=45000;
+constexpr uint32_t SaveDelayMs=900;
+constexpr uint32_t DefaultCountdownMs=300000;
+constexpr uint16_t PersistVersion=2;
+
+struct Stored {
+    uint16_t version=PersistVersion;
+    display_settings_t settings={0,DISPLAY_AUTO,5,4,1,"TOTET"};
+    uint8_t mapping[16];
+    uint8_t pixels[32]={};
+    uint8_t frameCount=0, frames[DISPLAY_FRAME_CAP][32]={};
+};
+
+struct StudioStored {
+    uint16_t version=1;
+    Orientation orientation;
+    uint8_t fps=40;
+    FontOverrides font;
+    uint8_t frameCount=0;
+    uint16_t durations[DISPLAY_FRAME_CAP]={};
+    uint8_t frames[DISPLAY_FRAME_CAP][32]={};
+};
+
+HardwareSerial masterSerial(2);
+Preferences nvs;
+Stored stored;
+StudioStored studio;
+ClockState clockState;
+ModeTimer effectTimer;
+ScreenFrame lastRendered;
+totet_uart_reader_t reader={};
+display_replay_t peer={};
+uint32_t bootId, lastSeen, lastHeartbeat, lastReport, dirtyAt, lastScan, pressedAt;
+uint32_t timerStarted, countdownStarted, dnsTotal, dnsBlocked;
+uint64_t lastFrame, diagnosticSince;
+uint16_t nextSequence, lastCommand;
+bool dirty, studioDirty, hasNvs, commandOk, longSent, dnsFresh, timerRunning, countdownRunning;
+uint8_t diagnostic;
+uint8_t candidate=0xff, stable=0xff;
+uint32_t changedAt;
+char addressText[16]="OFFLINE";
+
+bool online(uint32_t now) { return peer.peer && now-lastSeen < PeerTimeoutMs; }
+
+uint64_t monotonicMs() { return static_cast<uint64_t>(esp_timer_get_time())/1000; }
+
+void send(uint8_t type,const uint8_t *payload=nullptr,uint8_t size=0)
+{
+    totet_uart_frame_t frame={};
+    frame.boot_id=bootId; frame.sequence=++nextSequence; frame.type=type; frame.length=size;
+    if (size) memcpy(frame.payload,payload,size);
+    uint8_t wire[TOTET_UART_WIRE_CAP];
+    const size_t count=totet_uart_encode(&frame,wire,sizeof(wire));
+    if (count && masterSerial.availableForWrite()>=(int)count) masterSerial.write(wire,count);
+}
+
+void state()
+{
+    const auto &s=stored.settings;
+    uint8_t bytes[57+DISPLAY_TEXT_CAP]={};
+    display_write_u32(bytes,s.revision);
+    bytes[4]=s.mode; bytes[5]=s.brightness; bytes[6]=s.speed; bytes[7]=s.power;
+    bytes[8]=clockState.valid();
+    const size_t length=strlen(s.text);
+    memcpy(bytes+9,stored.mapping,16);
+    memcpy(bytes+25,stored.pixels,32);
+    memcpy(bytes+57,s.text,length);
+    send(TOTET_UART_STATE_REPORT,bytes,57+length);
+}
+
+void ack(bool ok,uint16_t sequence)
+{
+    uint8_t data[]={static_cast<uint8_t>(sequence>>8),static_cast<uint8_t>(sequence)};
+    send(ok ? TOTET_UART_ACK:TOTET_UART_NACK,data,sizeof(data));
+}
+
+void setDirty(uint32_t now)
+{
+    dirty=true; dirtyAt=now;
+    if (online(now)) state();
+}
+
+void studioConfig(const uint8_t *p,uint64_t now)
+{
+    switch (p[0]) {
+    case DISPLAY_STUDIO_SETTINGS:
+        studio.orientation.rotation=p[5]; studio.orientation.mirror=p[6];
+        memcpy(studio.orientation.order,p+7,4);
+        studio.fps=p[11];
+        break;
+    case DISPLAY_STUDIO_DIAGNOSTIC:
+        diagnostic=p[5]; diagnosticSince=now;
+        return;
+    case DISPLAY_STUDIO_GLYPH: {
+        uint8_t *glyph=studio.font.columns[p[5]-32];
+        memcpy(glyph,p+7,3);
+        if (p[6]) glyph[0] |= 0x80;
+        break;
+    }
+    case DISPLAY_STUDIO_TIMELINE:
+        studio.frameCount=p[5];
+        for (unsigned i=0;i<studio.frameCount;++i) {
+            const uint8_t *item=p+6+34*i;
+            studio.durations[i]=static_cast<uint16_t>(item[0])<<8 | item[1];
+            memcpy(studio.frames[i],item+2,32);
+        }
+        effectTimer.mode=255;
+        break;
+    }
+    studioDirty=true;
+}
+
+bool configure(const totet_uart_frame_t &f,uint32_t now)
+{
+    if (!display_validate_config(f.payload,f.length) || display_read_u32(f.payload+1)!=stored.settings.revision) return false;
+    if (f.payload[0]==1) {
+        memcpy(stored.mapping,f.payload+5,16);
+    } else if (f.payload[0]==2) memcpy(stored.pixels,f.payload+5,32);
+    else if (f.payload[0]==3) {
+        auto &s=stored.settings;
+        s.mode=f.payload[5]; s.brightness=f.payload[6]; s.speed=f.payload[7]; s.power=f.payload[8];
+        memcpy(stored.mapping,f.payload+9,16); memcpy(stored.pixels,f.payload+25,32);
+        memcpy(s.text,f.payload+57,f.length-57); s.text[f.length-57]=0;
+    } else if (f.payload[0]==4) {
+        stored.frameCount=f.payload[5];
+        memcpy(stored.frames,f.payload+6,32*stored.frameCount);
+        studio.frameCount=0;
+        studioDirty=true;
+    } else {
+        studioConfig(f.payload,monotonicMs());
+        if (f.payload[0]==DISPLAY_STUDIO_DIAGNOSTIC) return true;
+    }
+    ++stored.settings.revision;
+    setDirty(now);
+    return true;
+}
+
+void receive(const totet_uart_frame_t &f,uint32_t now)
+{
+    const uint32_t priorMaster=peer.peer;
+    if (f.type==TOTET_UART_HELLO && f.length==1 && display_hello(&peer,f.boot_id,f.payload[0],DISPLAY_ROLE_MASTER)) {
+        lastSeen=now;
+        if (f.boot_id!=priorMaster) { dnsFresh=false; strcpy(addressText,"OFFLINE"); }
+        const uint8_t capabilities[]={DISPLAY_ROLE_SLAVE,0,0,0,0x1f | DISPLAY_CAP_STUDIO};
+        send(TOTET_UART_DEVICE_INFO,capabilities,sizeof(capabilities));
+        state();
+        return;
+    }
+    if (!online(now)) return;
+    const auto accepted=display_accept(&peer,f.boot_id,f.sequence);
+    if (accepted==DISPLAY_DUPLICATE && f.sequence==lastCommand) ack(commandOk,f.sequence);
+    if (accepted!=DISPLAY_NEW) return;
+    lastSeen=now;
+    switch (f.type) {
+    case TOTET_UART_HEARTBEAT: break;
+    case TOTET_UART_GET_STATE: state(); break;
+    case TOTET_UART_TIME_SYNC: {
+        const bool first=!clockState.valid();
+        if (f.length==4 && clockState.sync(display_read_u32(f.payload),monotonicMs()) && first) state();
+        break;
+    }
+    case TOTET_UART_DNS_STATS:
+        if (f.length==12) {
+            dnsTotal=display_read_u32(f.payload); dnsBlocked=display_read_u32(f.payload+4); dnsFresh=true;
+            snprintf(addressText,sizeof(addressText),"%u.%u.%u.%u",f.payload[8],f.payload[9],f.payload[10],f.payload[11]);
+        }
+        break;
+    case TOTET_UART_SET_MODE: case TOTET_UART_SET_TEXT: case TOTET_UART_SET_BRIGHTNESS:
+    case TOTET_UART_SET_SPEED: case TOTET_UART_SET_POWER: case TOTET_UART_CONFIG_UPDATE: {
+        const uint32_t revision=stored.settings.revision;
+        lastCommand=f.sequence;
+        commandOk=f.type==TOTET_UART_CONFIG_UPDATE ? configure(f,now) : display_apply(&stored.settings,f.type,f.payload,f.length);
+        if (commandOk && f.type==TOTET_UART_SET_MODE) diagnostic=0;
+        ack(commandOk,f.sequence);
+        if (commandOk && f.type!=TOTET_UART_CONFIG_UPDATE && revision!=stored.settings.revision) setDirty(now);
+        break;
+    }
+    default: break;
+    }
+}
+
+uint8_t keys()
+{
+    uint8_t result=0xff;
+    for (unsigned row=0;row<4;++row) {
+        pinMode(Rows[row],OUTPUT_OPEN_DRAIN); digitalWrite(Rows[row],LOW);
+        for (unsigned col=0;col<4;++col) if (digitalRead(Cols[col])==LOW) {
+            if (result!=0xff) { pinMode(Rows[row],INPUT); return 0xfe; }
+            result=row*4+col;
+        }
+        pinMode(Rows[row],INPUT);
+    }
+    return result;
+}
+
+void action(uint8_t key,bool longPress,uint32_t now)
+{
+    if (key>=16) return;
+    diagnostic=0;
+    bool changed=false;
+    if (!longPress) {
+        const uint32_t revision=stored.settings.revision;
+        if (stored.mapping[key]<DISPLAY_MODE_COUNT) (void)display_apply(&stored.settings,TOTET_UART_SET_MODE,&stored.mapping[key],1);
+        else (void)display_key(&stored.settings,Keys[key]);
+        changed=stored.settings.revision!=revision;
+        if ((changed || Keys[key]=='0') && stored.settings.mode==DISPLAY_STOPWATCH) { timerStarted=now; timerRunning=true; }
+        if (changed && stored.settings.mode==DISPLAY_COUNTDOWN) { countdownStarted=now; countdownRunning=true; }
+    } else if (Keys[key]=='0') { timerStarted=now; timerRunning=true; }
+    if (online(now)) {
+        const uint8_t payload[]={key,static_cast<uint8_t>(longPress)};
+        send(TOTET_UART_KEY_EVENT,payload,sizeof(payload));
+    }
+    if (changed) setDirty(now);
+}
+
+void keypad(uint32_t now)
+{
+    if (now-lastScan<10) return;
+    lastScan=now;
+    const uint8_t pressed=keys();
+    if (pressed==0xfe) { stable=candidate=0xfe; return; }
+    if (stable==0xfe && pressed!=0xff) return;
+    if (pressed!=candidate) { candidate=pressed; changedAt=now; }
+    if (candidate!=stable && now-changedAt>=35) {
+        if (stable<16 && !longSent) action(stable,false,now);
+        stable=candidate; pressedAt=now; longSent=false;
+    }
+    if (stable<16 && !longSent && now-pressedAt>=650) { action(stable,true,now); longSent=true; }
+}
+
+void render(uint32_t now,uint64_t ms)
+{
+    auto &s=stored.settings;
+    const bool changed=effectTimer.mode!=s.mode;
+    const uint64_t elapsed=effectTimer.elapsed(s.mode,ms);
+    if (!changed && ms-lastFrame<(1000u+studio.fps-1)/studio.fps) return;
+    lastFrame=ms;
+    const uint32_t step=elapsed/(205-s.speed*18);
+    ScreenFrame frame;
+    char label[24]="";
+    if (diagnostic && ms-diagnosticSince>=DiagnosticMs) diagnostic=0;
+    if (diagnostic) frame=diagnosticFrame(diagnostic,ms-diagnosticSince);
+    else switch (s.mode) {
+    case DISPLAY_CLOCK: case DISPLAY_DATE: {
+        char timeLabel[11];
+        const bool date=s.mode==DISPLAY_DATE;
+        if (!clockState.labels(ms,timeLabel,date)) frame.text("NO SYNC",2);
+        else frame.text(timeLabel,date ? scrollX(elapsed,40,s.speed) : 6);
+        break;
+    }
+    case DISPLAY_TEXT:
+        frame.text(s.text,scrollX(elapsed,4*strlen(s.text),s.speed),&studio.font); break;
+    case DISPLAY_ADDRESS:
+        if (online(now) && dnsFresh && (step/64)%2) {
+            snprintf(label,sizeof(label),"D%lu B%lu",(unsigned long)dnsTotal,(unsigned long)dnsBlocked);
+        } else strlcpy(label,online(now)?addressText:"OFFLINE",sizeof(label));
+        frame.text(label,scrollX(elapsed,4*strlen(label),s.speed)); break;
+    case DISPLAY_STOPWATCH: case DISPLAY_COUNTDOWN: {
+        const uint32_t elapsed=s.mode==DISPLAY_STOPWATCH ? (timerRunning ? now-timerStarted:0) :
+            (countdownRunning ? DefaultCountdownMs-min(DefaultCountdownMs,now-countdownStarted):DefaultCountdownMs);
+        snprintf(label,sizeof(label),"%02lu:%02lu",(unsigned long)((elapsed/60000)%100),(unsigned long)((elapsed/1000)%60));
+        frame.text(label,6); break;
+    }
+    case DISPLAY_PIXELS: memcpy(frame.columns,stored.pixels,32); break;
+    case DISPLAY_PLAYLIST:
+        if (studio.frameCount) memcpy(frame.columns,studio.frames[timelineFrame(elapsed,studio.durations,studio.frameCount)],32);
+        else if (stored.frameCount) memcpy(frame.columns,stored.frames[(step/3)%stored.frameCount],32);
+        break;
+    default: renderEffect(frame,s.mode,step); break;
+    }
+    lastRendered=frame;
+    screenShow(lastRendered,studio.orientation,s.brightness,diagnostic || s.power);
+}
+
+void renderReport(uint64_t now)
+{
+    uint8_t data[DISPLAY_RENDER_BYTES]={};
+    const auto &orientation=studio.orientation;
+    const auto &settings=stored.settings;
+    display_write_u32(data,settings.revision);
+    display_write_u32(data+4,clockState.utc(now));
+    display_write_u32(data+8,clockState.valid() ? min<uint64_t>(clockState.age(now),UINT32_MAX) : UINT32_MAX);
+    data[12]=settings.mode; data[13]=diagnostic;
+    data[14]=orientation.rotation; data[15]=orientation.mirror;
+    memcpy(data+16,orientation.order,4);
+    data[20]=studio.fps;
+    data[21]=(diagnostic || settings.power ? 1 : 0) | (hasNvs ? 2 : 0) | (dirty || studioDirty ? 4 : 0);
+    memcpy(data+22,lastRendered.columns,32);
+    send(TOTET_UART_DISPLAY_RENDER,data,sizeof(data));
+}
+
+void serialDiagnostic(uint64_t now)
+{
+    static char line[24];
+    static size_t used;
+    for (unsigned i=0;i<16 && Serial.available();++i) {
+        const char byte=Serial.read();
+        if (byte=='\r') continue;
+        if (byte=='\n') {
+            if (used==7 && !memcmp(line,"display",7)) {
+                char date[11]="", time[11]="";
+                clockState.labels(now,date);
+                clockState.labels(now,time,false);
+                Serial.printf("Display utc=%lu sync_age_ms=%llu local='%s %s' mode=%u chain=%u%u%u%u rotation=%u mirror=%u frame=",
+                    (unsigned long)clockState.utc(now),(unsigned long long)(clockState.valid() ? clockState.age(now) : 0),
+                    date,time,stored.settings.mode,studio.orientation.order[0],studio.orientation.order[1],
+                    studio.orientation.order[2],studio.orientation.order[3],studio.orientation.rotation*90,
+                    studio.orientation.mirror);
+                for (uint8_t value:lastRendered.columns) Serial.printf("%02x",value);
+                Serial.println();
+            } else if (used==4 && !memcmp(line,"keys",4)) {
+                unsigned idle=0;
+                for (unsigned col=0;col<4;++col) if (digitalRead(Cols[col])==HIGH) idle |= 1u<<col;
+                Serial.printf("Keypad idle=0x%x raw=%u stable=%u\n",idle,keys(),stable);
+            } else if (used==6 && !memcmp(line,"diag ",5) && line[5]>='0' && line[5]<='6') {
+                diagnostic=line[5]-'0'; diagnosticSince=now;
+                Serial.printf("Diagnostic %u\n",diagnostic);
+            } else if (used==15 && !memcmp(line,"orient ",7) && line[8]==' ' && line[10]==' ') {
+                uint8_t data[12]={DISPLAY_STUDIO_SETTINGS};
+                display_write_u32(data+1,stored.settings.revision);
+                const uint8_t digits[]={7,9,11,12,13,14};
+                for (unsigned p=0;p<sizeof(digits);++p) data[5+p]=line[digits[p]]-'0';
+                data[11]=studio.fps;
+                if (display_validate_config(data,sizeof(data))) {
+                    studioConfig(data,now);
+                    ++stored.settings.revision;
+                    setDirty(static_cast<uint32_t>(now));
+                    Serial.println("Orientation applied");
+                } else Serial.println("Invalid orientation");
+            }
+            used=0;
+        } else if (used<sizeof(line)) line[used++]=byte;
+    }
+}
+
+bool validStudio(const StudioStored &value)
+{
+    if (value.version!=1 || !value.orientation.valid() || value.fps<10 || value.fps>60 ||
+        value.frameCount>DISPLAY_FRAME_CAP) return false;
+    for (unsigned i=0;i<value.frameCount;++i)
+        if (value.durations[i]<DISPLAY_MIN_DURATION || value.durations[i]>DISPLAY_MAX_DURATION) return false;
+    return true;
+}
+}
+
+void setup()
+{
+    Serial.begin(115200);
+    bootId=esp_random() | 1;
+    memset(stored.mapping,0xff,sizeof(stored.mapping));
+    hasNvs=nvs.begin("totet-display",false);
+    if (hasNvs && nvs.getBytesLength("state")==sizeof(Stored)) {
+        Stored saved;
+        if (nvs.getBytes("state",&saved,sizeof(saved))==sizeof(saved) && saved.version==PersistVersion &&
+            saved.settings.mode<DISPLAY_MODE_COUNT && saved.settings.brightness<=15 && saved.settings.speed>=1 &&
+            saved.settings.speed<=10 && saved.settings.power<=1 && saved.settings.text[DISPLAY_TEXT_CAP]==0 &&
+            saved.frameCount<=DISPLAY_FRAME_CAP) stored=saved;
+    }
+    if (hasNvs && nvs.getBytesLength("studio")==sizeof(StudioStored)) {
+        StudioStored saved;
+        if (nvs.getBytes("studio",&saved,sizeof(saved))==sizeof(saved) && validStudio(saved)) studio=saved;
+    }
+    for (uint8_t pin:Rows) pinMode(pin,INPUT);
+    for (uint8_t pin:Cols) pinMode(pin,INPUT_PULLUP);
+    if (!screenBegin()) Serial.println("MAX7219 SPI initialization failed");
+    masterSerial.setTxBufferSize(512);
+    masterSerial.begin(115200,SERIAL_8N1,33,32);
+    Serial.println("TOTET Smart Display 0.3.0-dev.3-display.2 ready");
+}
+
+void loop()
+{
+    const uint32_t now=millis();
+    for (unsigned i=0;i<128 && masterSerial.available();++i) {
+        totet_uart_frame_t frame;
+        if (totet_uart_read(&reader,(uint8_t)masterSerial.read(),&frame)==TOTET_UART_FRAME) receive(frame,now);
+    }
+    if (online(now) && now-lastHeartbeat>=HeartbeatMs) {
+        lastHeartbeat=now;
+        uint8_t bytes[4]; display_write_u32(bytes,stored.settings.revision);
+        send(TOTET_UART_HEARTBEAT,bytes,sizeof(bytes));
+    }
+    if (hasNvs && (dirty || studioDirty) && now-dirtyAt>=SaveDelayMs) {
+        dirtyAt=now;
+        if (studioDirty) studioDirty=nvs.putBytes("studio",&studio,sizeof(studio))!=sizeof(studio);
+        if (dirty && !studioDirty) dirty=nvs.putBytes("state",&stored,sizeof(stored))!=sizeof(stored);
+    }
+    keypad(now);
+    const uint64_t ms=monotonicMs();
+    render(now,ms);
+    if (online(now) && now-lastReport>=500) {
+        lastReport=now;
+        renderReport(ms);
+    }
+    serialDiagnostic(ms);
+    yield();
+}

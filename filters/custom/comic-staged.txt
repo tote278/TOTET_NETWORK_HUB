@@ -1,0 +1,3 @@
+# Hai hostname có bằng chứng DevTools từ phiên trước. Chỉ dùng trên fixture đánh giá.
+assets.yougetwhatyoupayfor.net
+mplmncb.com

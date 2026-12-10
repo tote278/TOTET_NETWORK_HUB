@@ -1,0 +1,50 @@
+[
+  {
+    "name": "ABPVN AdGuard",
+    "url": "https://raw.githubusercontent.com/abpvn/abpvn/master/filter/abpvn_adguard.txt",
+    "license": "GPL-3.0",
+    "license_url": "https://github.com/abpvn/abpvn/blob/master/LICENSE",
+    "sha256": "d285f61282698232009530236d0b937a88960ac9ef4c5ee6f05fe3faa96d2454",
+    "version": "20261210144359116"
+  },
+  {
+    "name": "EasyList",
+    "url": "https://easylist.to/easylist/easylist.txt",
+    "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "license_url": "https://easylist.to/pages/licence.html",
+    "sha256": "b221c9f78f3ac2464d3ad6e2ec470599dadd7e38832c8f3aa1033e51767deb06",
+    "version": "202612100829"
+  },
+  {
+    "name": "EasyPrivacy",
+    "url": "https://easylist.to/easylist/easyprivacy.txt",
+    "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "license_url": "https://easylist.to/pages/licence.html",
+    "sha256": "7249a2ebe1744ce8b1f6937311269cef5c98ccd9636e50e3c02d387664e6e077",
+    "version": "202612100821"
+  },
+  {
+    "name": "AdGuard DNS Filter",
+    "url": "https://adguardteam.github.io/AdGuardSDNSFilter/Filters/filter.txt",
+    "license": "GPL-3.0",
+    "license_url": "https://github.com/AdguardTeam/AdGuardSDNSFilter",
+    "sha256": "b6aa00a66656252dd9c7c4b59a72e974c1f1bf5dd89bb8d6acaa83b12d88221e",
+    "version": "2026-12-10T08:14:43.880Z"
+  },
+  {
+    "name": "OISD Small",
+    "url": "https://small.oisd.nl",
+    "license": "GPL-3.0",
+    "license_url": "https://oisd.nl/faq",
+    "sha256": "a45805ff3db033e628232772a9561381ffc510e5ed2043d5b88a80379726cb59",
+    "version": "202612100832"
+  },
+  {
+    "name": "HaGeZi Pro++",
+    "url": "https://raw.githubusercontent.com/hagezi/dns-blocklists/86662c9ec1d8a3e271639e0a0b0bfa7067dd9a2b/wildcard/pro.plus.txt",
+    "license": "GPL-3.0",
+    "license_url": "https://github.com/hagezi/dns-blocklists",
+    "sha256": "6b2233d01e134a2c24214293dd15c68c313af30ace2d6cc5f5d483f4a0882d3a",
+    "version": "2026.1208.1505.11"
+  }
+]

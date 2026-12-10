@@ -1,0 +1,27 @@
+# Kiến trúc
+
+- `main` khởi tạo NVS, ESP-NETIF, event loop, Wi‑Fi, DNS và HTTP. `config_manager` giữ cấu hình quản trị và Wi‑Fi trong một NVS blob có schema.
+- `system_manager` cung cấp uptime, reset reason, heap nội, PSRAM, Flash vật lý, độ dài ảnh, watchdog và nhật ký hệ thống vòng 32 mục.
+- `wifi_manager` quản lý AP WPA2, STA DHCP, SNTP và scan. ESP-NETIF lưu DNS theo interface. DNS nhận địa chỉ và subnet của STA cùng tối đa hai upstream DHCP IPv4.
+- `security` xử lý PBKDF2, session và CSRF. HTTP phục vụ ba asset gzip trong flash.
+- `dns_core` chứa parser bounded, engine rule/cache, trao đổi BSD socket tái sử dụng cho fixture host và DNS TCP length framing. `dns_service` dùng một listener, ba worker và hàng đợi bốn công việc. Traffic chỉ đến từ IPv4 on-link của STA thuộc mạng riêng. Timeout 450 ms mỗi lần trao đổi upstream, đóng TCP client sau một truy vấn.
+- `dns_service` xử lý whitelist trước deny/import, rồi đọc cache TTL/LRU hoặc forward. Cache chỉ giữ trả lời dương chuẩn; TTL được giảm theo thời gian đã lưu. Service hủy cache và bỏ kết quả cũ khi địa chỉ, subnet hoặc upstream thay đổi. Bộ đếm domain/IP và log lưu trong RAM, xóa khi tắt ghi log.
+- `dns_policy` chuẩn hóa và tạo sorted index ngoài critical section. Chỉ thay bản đang dùng sau khi kiểm tra toàn bộ, lưu một NVS blob và commit. V0.2 bổ sung phân vùng riêng. Firmware bắt đầu với imported list rỗng. Kết quả benchmark host cho phép chọn giới hạn 256/2048 dòng dữ liệu theo profile và PSRAM thực.
+- `simulator` dùng Flask trên loopback và dữ liệu xác định riêng. `web` dùng chung schema và chuyển nhãn theo runtime. Polling 5 giây. Dữ liệu firmware đến từ xử lý runtime, số đo thiếu hiển thị N/A.
+
+## Phạm vi V0.2
+
+DNS IPv4 UDP/TCP 53 trên STA, truy vấn kiểu chuẩn có một question. Request tối đa 1232 byte, response upstream TCP tối đa 4096 byte, ba worker. Cache 20 slot base hoặc 96 khi có PSRAM. Thống kê lưu 24 bucket giờ kể từ boot, theo dõi tối đa 16 domain bị chặn và 24 IP, Query Log 32 mục. Failover yêu cầu DHCP cấp upstream thứ hai khác địa chỉ thứ nhất.
+
+V0.3 dành cho discovery LAN, Wi‑Fi overlap, Wake-on-LAN và endpoint monitor. V0.4 dành cho MQTT, telemetry và Robotics Monitor chỉ đọc. V0.5 thêm OTA/bảo mật, backup, lưu trữ và DNS mã hóa.
+
+
+## Bổ sung V0.2.1
+
+TCI1 dùng hostname đảo byte, front-coding theo block 16 và thư mục offset. Tra theo exact/suffix không dùng Bloom để quyết định block. HTTP chuyển quyền sở hữu buffer đã xác minh vào policy. Flash giữ nguyên phân vùng. V0.2.1 ghi compact vào key khác text; rollback xóa key compact rồi dùng text. Upstream chọn địa chỉ thủ công đã lưu hoặc DHCP. DNS giới hạn phản hồi qua dấu vết outbound in-flight, kèm SERVFAIL khi truy vấn quay lại tạo vòng lặp.
+
+## V0.3 đang phát triển
+
+MASTER tiếp tục sở hữu Wi-Fi, REST, quản trị và DNS. Lớp runtime kiểm tra lại lọc tại thời điểm publish và tách generation của mạng khỏi revision cache khi policy chuyển trạng thái. Host compiler xử lý feed đã ghim và loại rule có điều kiện trình duyệt trước khi đưa vào DNS. [AdBlock Engine](ADBLOCK_ENGINE.md) · [Blocklist](BLOCKLIST_MANAGEMENT.md).
+
+`shared/uart` cung cấp wire codec và kiểm protocol, key mapping, preset. MASTER dev.2 chạy UART ở task riêng và qua REST trả status/revision từ SLAVE. SLAVE Arduino tự nhận phím, render và lưu cấu hình. Cả hai đã qua build, còn phiên thử thật hai board. Browser Shield nằm ở `browser_extension/` và không yêu cầu thay DNS/flash. [Giao thức](MASTER_SLAVE_PROTOCOL.md) · [Smart Display](SMART_DISPLAY.md) · [Browser Shield](BROWSER_SHIELD.md).

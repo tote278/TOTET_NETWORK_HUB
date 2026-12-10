@@ -1,0 +1,16 @@
+[
+  {
+    "name": "AdAway default hosts",
+    "url": "https://raw.githubusercontent.com/AdAway/adaway.github.io/7b5368f03b35ec74e3984a8958494c6b88aa256b/hosts.txt",
+    "license": "CC-BY-3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "sha256": "8c925c37a5eaa5e1c582c76e12301797861addee5ad0fa0e6e46c9dd0136fe55"
+  },
+  {
+    "name": "StevenBlack unified hosts",
+    "url": "https://raw.githubusercontent.com/StevenBlack/hosts/30ecf3ecd9396174674aaa968135c6168864ebf6/hosts",
+    "license": "MIT for the project, feed-specific terms for contributing data",
+    "license_url": "https://github.com/StevenBlack/hosts/blob/30ecf3ecd9396174674aaa968135c6168864ebf6/readme.md",
+    "sha256": "cc5dc3789a79e52e5db1e4c961d2c90688d9814f78a8635e77e967b637908e84"
+  }
+]

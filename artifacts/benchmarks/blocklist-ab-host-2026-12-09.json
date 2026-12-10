@@ -1,0 +1,82 @@
+{
+  "timestamp": "2026-12-09T00:49:39.264072+07:00",
+  "environment": "Python host mmap and fsync",
+  "source": "hagezi-pro-plus.txt",
+  "source_sha256": "6b2233d01e134a2c24214293dd15c68c313af30ace2d6cc5f5d483f4a0882d3a",
+  "source_domains": 245857,
+  "rejected": 0,
+  "results": [
+    {
+      "domains": 20000,
+      "bundle_bytes": 299441,
+      "slot_spare_bytes": 3894863,
+      "build_ms": 286.541,
+      "build_peak_python_bytes": 3924163,
+      "install_with_validation_ms": 20.286,
+      "exact_checks": 20000,
+      "lookup_sample_size": 15000,
+      "lookup_p50_us": 14.4,
+      "lookup_p95_us": 25.5,
+      "lookup_p99_us": 38.0,
+      "recovery": {
+        "torn_data": "PASS",
+        "torn_metadata": "PASS",
+        "corrupt_active": "PASS"
+      }
+    },
+    {
+      "domains": 50000,
+      "bundle_bytes": 719202,
+      "slot_spare_bytes": 3475102,
+      "build_ms": 776.16,
+      "build_peak_python_bytes": 10499927,
+      "install_with_validation_ms": 23.261,
+      "exact_checks": 50000,
+      "lookup_sample_size": 15000,
+      "lookup_p50_us": 13.4,
+      "lookup_p95_us": 22.7,
+      "lookup_p99_us": 35.2,
+      "recovery": {
+        "torn_data": "PASS",
+        "torn_metadata": "PASS",
+        "corrupt_active": "PASS"
+      }
+    },
+    {
+      "domains": 100000,
+      "bundle_bytes": 1392667,
+      "slot_spare_bytes": 2801637,
+      "build_ms": 1586.555,
+      "build_peak_python_bytes": 11581240,
+      "install_with_validation_ms": 26.308,
+      "exact_checks": 100000,
+      "lookup_sample_size": 15000,
+      "lookup_p50_us": 11.2,
+      "lookup_p95_us": 19.9,
+      "lookup_p99_us": 31.6,
+      "recovery": {
+        "torn_data": "PASS",
+        "torn_metadata": "PASS",
+        "corrupt_active": "PASS"
+      }
+    },
+    {
+      "domains": 200000,
+      "bundle_bytes": 2698219,
+      "slot_spare_bytes": 1496085,
+      "build_ms": 3406.15,
+      "build_peak_python_bytes": 16738144,
+      "install_with_validation_ms": 24.703,
+      "exact_checks": 200000,
+      "lookup_sample_size": 15000,
+      "lookup_p50_us": 15.1,
+      "lookup_p95_us": 29.8,
+      "lookup_p99_us": 42.9,
+      "recovery": {
+        "torn_data": "PASS",
+        "torn_metadata": "PASS",
+        "corrupt_active": "PASS"
+      }
+    }
+  ]
+}
