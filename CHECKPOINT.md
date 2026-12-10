@@ -3,7 +3,7 @@
 - Windows Wi-Fi 23 dùng DNS Automatic DHCP `192.0.2.1` và `123.23.23.23`. Không trỏ máy tính vào Hub. Hai lượt A/B đã hoàn tất. MASTER alpha.1 `WIFI_PS_NONE` thắng và được chọn cho alpha.2. [Số liệu](reports/V040_ALPHA2.md)
 - **PASS_HARDWARE alpha.1** Joystick ADC và Trail, DHT11, hiệu chuẩn trắng/đen TCS3200, mẫu đỏ, HW-479 đủ ba màu và hai hiệu ứng. Công tắc joystick chờ xác nhận pull-up ngoài. Loop đã xác nhận bắt đầu, mẫu hiển thị, pause/resume và thoát qua REST/UART. Lượt quan sát restart chưa kết luận.
 - **PASS_HARDWARE alpha.2** MASTER COM20 đang chạy `0.4.0-alpha.2-time.1-perf-none` tại `192.0.2.109`. SLAVE COM10 chạy alpha.2 AP RAM. Đọc Flash độc lập khớp app và phần bảo vệ. Dashboard LIVE, UART, tám game qua REST và Trail đã có bằng chứng, số đo lên LED, RGB theo màu, thử Automation và DNS smoke qua. Người dùng xác nhận AP `TOTET-LOCAL` hiển thị số đo và điều khiển LED từ điện thoại.
-- **PASS_HARDWARE HW-479** Trắng 100% trên MASTER cho PWM `[255,255,255]`, tự tắt về `[0,0,0]` sau lượt hẹn 90 giây. Đây là giá trị PWM đọc qua API.
+- **PASS_HARDWARE HW-479** Trắng 100% trên MASTER cho PWM `[255,255,255]`, tự tắt về `[0,0,0]` sau lượt hẹn 90 giây. Sau nạp time.1, người dùng xác nhận đèn đủ sáng trong lượt 100% và phím `1` hiển thị đúng giờ trên LED thật.
 - **PASS_HARDWARE đồng bộ giờ sau sửa.** Bản gốc từng trả `utc=0` và `NO SYNC`. Với time.1, MASTER chọn NTP dự phòng tại giây 23, nhận giờ ở giây 24. COM10 nhận epoch qua UART, tuổi sync 368 ms, giờ `00:22:05` UTC+7 ngày 11/12/2026 và có framebuffer đồng hồ. AP SLAVE giữ kết nối sau reboot MASTER. Profile BLE chờ phiên kiểm riêng. [Báo cáo](reports/V040_ALPHA2.md) · [Tự chỉnh sửa](docs/HUONG_DAN_TU_CHINH_SUA.md)
 
 ## Checkpoint lịch sử · 10/12/2026 · ưu tiên ổn định DNS

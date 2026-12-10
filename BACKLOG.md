@@ -8,7 +8,7 @@ MASTER ở `192.0.2.109`, Windows Wi-Fi giữ DNS Automatic DHCP. So sánh hai b
 | Game Center | **PASS_HARDWARE** Trail theo quan sát; Loop và bảy game mới qua REST/UART; **PASS_HOST/BUILD** chín game | Kiểm nút và nhịp game mới trên LED. Thêm Paddle hai người, nhóm B và remap nâng cao sau khi nhóm A ổn định. |
 | AP và BLE | **PASS_HARDWARE** AP RAM trên điện thoại; **PASS_BUILD** BLE vừa slot COM10; **FAIL_BUILD** ảnh gộp vượt slot | Pairing và reconnect BLE còn mở. Các lệnh chữ, giờ điện thoại và relay RGB qua MASTER chưa tích hợp. |
 | Automation | **PASS_HARDWARE** trigger nhiệt độ, PWM và UART overlay; **PASS_HOST** dwell, hysteresis, dữ liệu cũ và giới hạn | Nhiều rule lưu bền, lịch giờ/ngày, sự kiện game, Internet và kiểm tranh chấp trên board còn mở. |
-| Đồng hồ sau reboot | **PASS_HARDWARE time.1** NTP dự phòng tại giây 23, có UTC ở giây 24 và COM10 nhận UTC+7 | Nghiệm thu giữ giờ qua mất UART dài, thử khi cả hai máy chủ NTP đều không đến được và đối chiếu hình trên LED. |
+| Đồng hồ sau reboot | **PASS_HARDWARE time.1** NTP dự phòng tại giây 23, có UTC ở giây 24, COM10 nhận UTC+7 và người dùng thấy giờ đúng | Nghiệm thu giữ giờ qua mất UART dài và thử khi cả hai máy chủ NTP đều không đến được. |
 
 | ID | Ưu tiên | Phụ thuộc | Tiêu chí nghiệm thu và trạng thái | Bằng chứng | Rủi ro còn lại |
 | --- | --- | --- | --- | --- | --- |
