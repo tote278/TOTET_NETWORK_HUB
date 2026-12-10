@@ -12,6 +12,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File DNS_CLIENT.ps1 -Action Statu
 
 Chọn file JSON trong mục **Đọc báo cáo DNS từ Windows**. Để áp dụng trên máy này từ PowerShell quản trị, chạy lệnh dưới đây sau khi xác nhận. Chế độ Apply tự dò IP thật qua mDNS, xác minh Wi-Fi trực tiếp và kiểm phân giải A trước khi đặt địa chỉ.
 
+Khi đang chẩn đoán và Windows đã ở Automatic, kiểm trực tiếp Hub bằng lệnh chỉ đọc dưới đây. `health` cho biết router và Hub có trả A, `defaultResolver` cho biết resolver mặc định của `nslookup`. Status vẫn tạo báo cáo nếu mDNS lỗi. Có thể so nhiều hostname, EDNS và TCP bằng `python -m scripts.dns_incident_probe --hub 192.0.2.109 --control 192.0.2.1 --output .local/dns-comparison.json`. Các phép thử này giữ DNS và SSID đang dùng.
+
+```powershell
+.\DNS_CLIENT.ps1 -Action Status -InterfaceIndex 23 -HubAddress 192.0.2.109
+```
+
 ```powershell
 .\DNS_CLIENT.ps1 -Action Apply -InterfaceIndex 23 -Confirm
 ```

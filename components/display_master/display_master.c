@@ -150,10 +150,10 @@ static void transport(void *context)
         if (online && now-last_iot>=1000) {
             last_iot=now;
             portENTER_CRITICAL(&state_lock);
-            const bool supported=(snapshot.capabilities & IOT_CAPABILITY)!=0;
+            const uint32_t caps=snapshot.capabilities;
             portEXIT_CRITICAL(&state_lock);
-            const uint8_t version=IOT_SAMPLE_VERSION;
-            if (supported) send_data(boot,&sequence,TOTET_UART_IOT_REQUEST,&version,1);
+            const uint8_t version=(caps & IOT_CONTROL_CAPABILITY) ? IOT_EXTENDED_VERSION : IOT_SAMPLE_VERSION;
+            if (caps & IOT_CAPABILITY) send_data(boot,&sequence,TOTET_UART_IOT_REQUEST,&version,1);
         }
         if (now-last_tick<Heartbeat) continue;
         last_tick=now;
@@ -194,6 +194,7 @@ cJSON *display_master_iot(void)
     const uint64_t age=now_ms()-state.sampled_at;
     cJSON_AddBoolToObject(root,"online",state.online);
     cJSON_AddBoolToObject(root,"supported",supported);
+    cJSON_AddBoolToObject(root,"control",supported && (state.capabilities&IOT_CONTROL_CAPABILITY));
     cJSON_AddBoolToObject(root,"fresh",supported && state.sampled_at && age<3500);
     if (!supported || !state.sampled_at) return root;
     const iot_sample_t *s=&state.sample;
@@ -240,9 +241,32 @@ cJSON *display_master_iot(void)
             cJSON_AddNumberToObject(items[2],"r",s->rgb[0]);
             cJSON_AddNumberToObject(items[2],"g",s->rgb[1]);
             cJSON_AddNumberToObject(items[2],"b",s->rgb[2]);
+            cJSON_AddStringToObject(items[2],"name",iot_color_label(s->rgb));
         }
     }
     return root;
+}
+
+bool display_master_color(uint8_t rgb[3])
+{
+    iot_sample_t latest;
+    const bool valid=display_master_sample(&latest) && (latest.valid&IOT_COLOR) && latest.color_calibrated;
+    if (valid) memcpy(rgb,latest.rgb,3);
+    return valid;
+}
+
+bool display_master_sample(iot_sample_t *latest)
+{
+    portENTER_CRITICAL(&state_lock);
+    const uint64_t age=now_ms()-snapshot.sampled_at;
+    const bool valid=snapshot.online && snapshot.sampled_at && age<2400;
+    if (valid) *latest=snapshot.sample;
+    portEXIT_CRITICAL(&state_lock);
+    if (valid) {
+        if (age+latest->environment_age_ms>=5000) latest->valid &= ~IOT_ENVIRONMENT;
+        if (latest->color_age_ms>=950 || age+latest->color_age_ms>=2400) latest->valid &= ~IOT_COLOR;
+    }
+    return valid;
 }
 
 esp_err_t display_master_start(void)
@@ -270,14 +294,18 @@ esp_err_t display_master_queue(uint8_t type,const uint8_t *data,size_t length)
         if (!display_validate_config(data,length)) return ESP_ERR_INVALID_ARG;
     } else if (type==TOTET_UART_GAME_COMMAND) {
         if (!iot_game_command_valid(data,length)) return ESP_ERR_INVALID_ARG;
+    } else if (type==TOTET_UART_IOT_CONFIG) {
+        if (!iot_config_valid(data,length)) return ESP_ERR_INVALID_ARG;
     } else if (!display_apply(&validate,type,data,length)) return ESP_ERR_INVALID_ARG;
     if (!commands) return ESP_ERR_INVALID_STATE;
     totet_uart_frame_t f={.type=type,.length=length};
     memcpy(f.payload,data,length);
     portENTER_CRITICAL(&state_lock);
     const bool studio=type==TOTET_UART_CONFIG_UPDATE && data[0]>=DISPLAY_STUDIO_SETTINGS;
+    const bool extended_game=type==TOTET_UART_GAME_COMMAND && data[0]>=IOT_GAME_PADDLE;
     const bool ready=snapshot.online && snapshot.state_received && !snapshot.pending &&
         (!studio || (snapshot.capabilities & DISPLAY_CAP_STUDIO)) &&
+        ((type!=TOTET_UART_IOT_CONFIG && !extended_game) || (snapshot.capabilities & IOT_CONTROL_CAPABILITY)) &&
         (type!=TOTET_UART_GAME_COMMAND || (snapshot.capabilities & IOT_CAPABILITY));
     if (ready) { snapshot.pending=true; snapshot.result="pending"; }
     portEXIT_CRITICAL(&state_lock);

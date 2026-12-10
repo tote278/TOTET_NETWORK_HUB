@@ -62,7 +62,7 @@ bool decodeDht11(const uint16_t *highs,size_t count,int16_t &temperature,uint16_
 
 bool ColorCalibration::normalize(const uint32_t (&hz)[4],uint8_t (&rgb)[3]) const
 {
-    if (!hz[3]) return false;
+    if (!hz[3] || !dark[3]) return false;
     for (unsigned i=0;i<4;++i) if (white[i]<=dark[i] || white[i]-dark[i]<100) return false;
     for (unsigned i=0;i<3;++i) {
         const uint32_t net=hz[i]>dark[i] ? hz[i]-dark[i] : 0;

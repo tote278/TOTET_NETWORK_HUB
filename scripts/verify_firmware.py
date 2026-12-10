@@ -18,10 +18,10 @@ def check(condition, detail):
         raise ValueError(detail)
 
 
-def image(path, capacity):
+def image(path, capacity, chip_id=9):
     data = path.read_bytes()
     check(len(data) >= 24 and data[0] == 0xE9, f"{path.name}: invalid ESP image")
-    check(struct.unpack_from("<H", data, 12)[0] == 9, f"{path.name}: not ESP32-S3")
+    check(struct.unpack_from("<H", data, 12)[0] == chip_id, f"{path.name}: unexpected chip ID")
     check((1 << (20 + (data[3] >> 4))) == capacity, f"{path.name}: wrong flash capacity")
     cursor, checksum = 24, 0xEF
     segments = []
@@ -42,7 +42,7 @@ def image(path, capacity):
     return data, segments
 
 
-def partitions(path, capacity):
+def partitions(path, capacity, app_label="factory"):
     data = path.read_bytes()
     check(len(data) <= 0x1000 and len(data) % LAYOUT.size == 0, "invalid partition table length")
     rows, end, has_md5 = {}, 0x9000, False
@@ -61,7 +61,7 @@ def partitions(path, capacity):
         end = offset + size
         rows[name] = {"type": kind, "subtype": subtype, "offset": offset, "bytes": size}
     check(has_md5, "partition table lacks MD5")
-    check(rows.get("factory", {}).get("offset") == 0x10000 and rows["factory"]["type"] == 0, "factory address mismatch")
+    check(rows.get(app_label, {}).get("offset") == 0x10000 and rows[app_label]["type"] == 0, "app address mismatch")
     return rows
 
 

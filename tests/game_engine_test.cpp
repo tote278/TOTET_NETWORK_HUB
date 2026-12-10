@@ -1,4 +1,5 @@
 #include "game_engine.h"
+#include "arcade_games.h"
 #include <cassert>
 #include <cstdio>
 
@@ -36,5 +37,30 @@ int main()
     assert(frame.columns[4]&0x80);
     game.exit();
     assert(!game.active());
+    ArcadeGames arcade;
+    for (uint8_t k=0;k<ArcadeGames::Count;++k) {
+        arcade.start(k,2,100);
+        assert(arcade.state()==ArcadeGames::Playing && arcade.score()==0);
+        ScreenFrame first, second;
+        arcade.render(first,100);
+        arcade.direction(GameDirection::Down);
+        arcade.trigger();
+        arcade.update(420);
+        arcade.render(second,420);
+        unsigned pixels=0;
+        for (unsigned i=0;i<32;++i) pixels|=second.columns[i];
+        assert(pixels);
+        arcade.pause(421);
+        assert(arcade.state()==ArcadeGames::Paused);
+        arcade.update(4000);
+        arcade.pause(4000);
+        assert(arcade.state()==ArcadeGames::Playing);
+        for (uint32_t t=4200;t<20000;t+=200) arcade.update(t);
+        arcade.restart(22000);
+        assert(arcade.state()==ArcadeGames::Playing && arcade.score()==0);
+    }
+    arcade.start(ArcadeGames::Paddle,2,0);
+    for (uint32_t t=200;t<38000;t+=200) arcade.update(t);
+    assert(arcade.score()>0 || arcade.state()==ArcadeGames::Over);
     puts("PASS offline game movement, score, collision, pause, restart and wrapping");
 }

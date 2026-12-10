@@ -4,6 +4,7 @@
 #include "screen.h"
 #include "peripherals.h"
 #include "game_engine.h"
+#include "local_control.h"
 
 extern "C" {
 #include "display_link.h"
@@ -44,7 +45,14 @@ ModeTimer effectTimer;
 ScreenFrame lastRendered;
 GameEngine game;
 uint32_t savedHighScores;
+uint8_t savedArcadeScores[ArcadeGames::Count];
 uint8_t gameButtonSequence;
+uint8_t previousDirection;
+uint32_t gameInputAt;
+uint8_t peripheralView;
+uint32_t peripheralViewAt;
+uint8_t temporaryView;
+uint32_t temporaryViewAt, temporaryViewMs;
 totet_uart_reader_t reader={};
 display_replay_t peer={};
 uint32_t bootId, lastSeen, lastHeartbeat, lastReport, dirtyAt, lastScan, pressedAt;
@@ -158,7 +166,7 @@ void receive(const totet_uart_frame_t &f,uint32_t now)
     if (f.type==TOTET_UART_HELLO && f.length==1 && display_hello(&peer,f.boot_id,f.payload[0],DISPLAY_ROLE_MASTER)) {
         lastSeen=now;
         if (f.boot_id!=priorMaster) { dnsFresh=false; strcpy(addressText,"OFFLINE"); }
-        const uint8_t capabilities[]={DISPLAY_ROLE_SLAVE,0,0,0,0x1f | DISPLAY_CAP_STUDIO | IOT_CAPABILITY};
+        const uint8_t capabilities[]={DISPLAY_ROLE_SLAVE,0,0,0,0x1f | DISPLAY_CAP_STUDIO | IOT_CAPABILITY | IOT_CONTROL_CAPABILITY};
         send(TOTET_UART_DEVICE_INFO,capabilities,sizeof(capabilities));
         state();
         return;
@@ -169,8 +177,23 @@ void receive(const totet_uart_frame_t &f,uint32_t now)
     if (accepted!=DISPLAY_NEW) return;
     lastSeen=now;
     switch (f.type) {
+    case TOTET_UART_IOT_CONFIG:
+        lastCommand=f.sequence;
+        commandOk=iot_config_valid(f.payload,f.length);
+        if (commandOk && f.payload[0]==IOT_CONFIG_VIEW && f.length==3) {
+            commandOk=!game.active() && !diagnostic && stored.settings.power;
+            if (commandOk) {
+                temporaryView=f.payload[1]; temporaryViewAt=now; temporaryViewMs=f.payload[2]*1000u;
+            }
+        } else if (commandOk && f.payload[0]==IOT_CONFIG_VIEW) {
+            temporaryView=0;
+            peripheralView=f.payload[1]; peripheralViewAt=now;
+            game.exit(); diagnostic=0;
+        } else if (commandOk) commandOk=peripheralsConfigure(f.payload,f.length,now);
+        ack(commandOk,f.sequence);
+        break;
     case TOTET_UART_IOT_REQUEST:
-        if (f.length==1 && f.payload[0]==IOT_SAMPLE_VERSION) {
+        if (f.length==1 && (f.payload[0]==IOT_SAMPLE_VERSION || f.payload[0]==IOT_EXTENDED_VERSION)) {
             uint8_t bytes[IOT_SAMPLE_BYTES];
             auto sample=peripheralsRead(now);
             sample.game_state=static_cast<uint8_t>(game.state());
@@ -178,7 +201,11 @@ void receive(const totet_uart_frame_t &f,uint32_t now)
             sample.game_score=game.score();
             sample.game_high[0]=game.highScore(GameKind::Trail);
             sample.game_high[1]=game.highScore(GameKind::Loop);
-            if (iot_sample_encode(&sample,bytes)) send(TOTET_UART_IOT_SAMPLE,bytes,sizeof(bytes));
+            if (f.payload[0]==IOT_SAMPLE_VERSION && sample.game_kind>1) sample.game_kind=0;
+            if (iot_sample_encode(&sample,bytes)) {
+                bytes[0]=f.payload[0];
+                send(TOTET_UART_IOT_SAMPLE,bytes,sizeof(bytes));
+            }
         }
         break;
     case TOTET_UART_GAME_COMMAND:
@@ -186,6 +213,7 @@ void receive(const totet_uart_frame_t &f,uint32_t now)
         commandOk=iot_game_command_valid(f.payload,f.length);
         if (commandOk) {
             diagnostic=0;
+            temporaryView=0;
             switch (f.payload[0]) {
             case IOT_GAME_EXIT: game.exit(); break;
             case IOT_GAME_MENU: game.menu(); break;
@@ -196,6 +224,10 @@ void receive(const totet_uart_frame_t &f,uint32_t now)
             case IOT_GAME_PAUSE:
                 commandOk=game.state()==GameState::Playing || game.state()==GameState::Paused;
                 if (commandOk) game.togglePause(now);
+                break;
+            default:
+                gameButtonSequence=peripheralsRead(now).button_sequence;
+                game.start(static_cast<GameKind>(f.payload[0]-IOT_GAME_PADDLE+2),f.payload[1],now);
                 break;
             }
         }
@@ -219,7 +251,7 @@ void receive(const totet_uart_frame_t &f,uint32_t now)
         const uint32_t revision=stored.settings.revision;
         lastCommand=f.sequence;
         commandOk=f.type==TOTET_UART_CONFIG_UPDATE ? configure(f,now) : display_apply(&stored.settings,f.type,f.payload,f.length);
-        if (commandOk && f.type==TOTET_UART_SET_MODE) diagnostic=0;
+        if (commandOk && f.type==TOTET_UART_SET_MODE) { diagnostic=0; peripheralView=0; temporaryView=0; }
         ack(commandOk,f.sequence);
         if (commandOk && f.type!=TOTET_UART_CONFIG_UPDATE && revision!=stored.settings.revision) setDirty(now);
         break;
@@ -246,6 +278,8 @@ void action(uint8_t key,bool longPress,uint32_t now)
 {
     if (key>=16) return;
     diagnostic=0;
+    peripheralView=0;
+    temporaryView=0;
     const char label=Keys[key];
     if (!game.active() && longPress && label=='A') {
         gameButtonSequence=peripheralsRead(now).button_sequence;
@@ -287,6 +321,34 @@ void keypad(uint32_t now)
     if (stable<16 && !longSent && now-pressedAt>=650) { action(stable,true,now); longSent=true; }
 }
 
+void renderPeripheral(ScreenFrame &frame,uint32_t now,uint64_t ms)
+{
+    const iot_sample_t sample=peripheralsRead(now);
+    uint8_t selected=temporaryView ? temporaryView : peripheralView;
+    const uint32_t elapsed=now-(temporaryView ? temporaryViewAt : peripheralViewAt);
+    if (selected==IOT_VIEW_CYCLE) {
+        const unsigned stage=elapsed/3500%4;
+        if (stage==0) {
+            char label[11];
+            if (clockState.labels(ms,label,false)) frame.clockText(label);
+            else frame.text("NO SYNC",2);
+            return;
+        }
+        selected=stage;
+    }
+    char label[12]="NO DATA";
+    if (selected==IOT_VIEW_COLOR && (sample.valid&IOT_COLOR) && sample.color_calibrated && sample.color_age_ms<950) {
+        snprintf(label,sizeof(label),"%s",iot_color_label(sample.rgb));
+    }
+    if ((sample.valid&IOT_ENVIRONMENT) && sample.environment_age_ms<3200) {
+        if (selected==IOT_VIEW_TEMP) {
+            const int t=sample.temperature_tenths;
+            snprintf(label,sizeof(label),"%s%u.%uC",t<0?"-":"",unsigned(abs(t)/10),unsigned(abs(t)%10));
+        } else if (selected==IOT_VIEW_HUMIDITY) snprintf(label,sizeof(label),"RH %u",sample.humidity_tenths/10);
+    }
+    frame.text(label,(32-int(strlen(label))*4+1)/2);
+}
+
 void render(uint32_t now,uint64_t ms)
 {
     auto &s=stored.settings;
@@ -298,8 +360,10 @@ void render(uint32_t now,uint64_t ms)
     ScreenFrame frame;
     char label[24]="";
     if (diagnostic && ms-diagnosticSince>=DiagnosticMs) diagnostic=0;
+    if (temporaryView && now-temporaryViewAt>=temporaryViewMs) temporaryView=0;
     if (diagnostic) frame=diagnosticFrame(diagnostic,ms-diagnosticSince);
     else if (game.active()) game.render(frame,now);
+    else if (peripheralView || temporaryView) renderPeripheral(frame,now,ms);
     else switch (s.mode) {
     case DISPLAY_CLOCK: case DISPLAY_DATE: {
         char timeLabel[11];
@@ -361,6 +425,7 @@ void serialDiagnostic(uint64_t now)
         if (byte=='\n') {
             line[used]=0;
             if (overflow) Serial.println("Console command too long");
+            else if (localControlConsole(line)) {}
             else if (peripheralConsole(line,static_cast<uint32_t>(now))) {}
             else if (strcmp(line,"game")==0) {
                 Serial.printf("Game state=%u score=%u highs=%u,%u\n",static_cast<unsigned>(game.state()),game.score(),
@@ -398,7 +463,7 @@ void serialDiagnostic(uint64_t now)
                     Serial.println("Orientation applied");
                 } else Serial.println("Invalid orientation");
             }
-            used=0; overflow=false;
+            memset(line,0,sizeof(line)); used=0; overflow=false;
         } else if (used<sizeof(line)-1) line[used++]=byte;
         else overflow=true;
     }
@@ -411,6 +476,28 @@ bool validStudio(const StudioStored &value)
     for (unsigned i=0;i<value.frameCount;++i)
         if (value.durations[i]<DISPLAY_MIN_DURATION || value.durations[i]>DISPLAY_MAX_DURATION) return false;
     return true;
+}
+
+void localCommand(const LocalCommand &command,uint32_t now)
+{
+    temporaryView=0;
+    switch (command.kind) {
+    case LocalAction::View:
+        game.exit();
+        diagnostic=0;
+        peripheralViewAt=now;
+        peripheralView=command.value==5 ? IOT_VIEW_OFF : command.value;
+        if (command.value==5 && stored.settings.mode!=DISPLAY_CLOCK) {
+            stored.settings.mode=DISPLAY_CLOCK;
+            ++stored.settings.revision;
+            setDirty(now);
+        }
+        break;
+    case LocalAction::Game: game.start(static_cast<GameKind>(command.value),command.level,now); break;
+    case LocalAction::Key: if (game.active()) game.key(command.value,now); break;
+    case LocalAction::Menu: game.menu(); break;
+    case LocalAction::Exit: game.exit(); peripheralView=IOT_VIEW_OFF; break;
+    }
 }
 }
 
@@ -425,6 +512,9 @@ void setup()
         if ((savedHighScores>>16)<=253 && (savedHighScores&65535)<=253) {
             game.restoreScores(savedHighScores>>16,savedHighScores&65535);
         }
+        if (nvs.getBytesLength("game-arcade") == sizeof(savedArcadeScores) &&
+            nvs.getBytes("game-arcade",savedArcadeScores,sizeof(savedArcadeScores)) == sizeof(savedArcadeScores))
+            game.restoreArcadeScores(savedArcadeScores);
     }
     if (hasNvs && nvs.getBytesLength("state")==sizeof(Stored)) {
         Stored saved;
@@ -443,7 +533,7 @@ void setup()
     masterSerial.setTxBufferSize(512);
     masterSerial.begin(115200,SERIAL_8N1,33,32);
     peripheralsBegin();
-    Serial.println("TOTET Smart Display 0.4.0-alpha.1 ready");
+    Serial.println("TOTET Smart Display 0.4.0-alpha.2 ready");
 }
 
 void loop()
@@ -465,26 +555,52 @@ void loop()
     }
     keypad(now);
     peripheralsTick(now);
+    LocalCommand local;
+    if (localControlNext(local)) localCommand(local,now);
     if (game.active()) {
         const auto input=peripheralsRead(now);
         if (input.valid&IOT_JOYSTICK) {
-            if (input.direction!=IOT_CENTER) game.direction(static_cast<GameDirection>(input.direction-1));
+            const uint8_t direction=max(abs(input.x),abs(input.y))>=150 ? input.direction : IOT_CENTER;
+            if (direction && (direction!=previousDirection || now-gameInputAt>=140)) {
+                game.direction(static_cast<GameDirection>(direction-1));
+                gameInputAt=now;
+            }
+            previousDirection=direction;
             if ((input.enabled&IOT_SWITCH) && input.button_sequence!=gameButtonSequence) {
                 gameButtonSequence=input.button_sequence;
-                if (input.button_event==IOT_SHORT) game.togglePause(now);
+                if (input.button_event==IOT_SHORT) game.confirm(now);
+                if (input.button_event==IOT_LONG) game.togglePause(now);
             }
         }
         game.update(now);
     }
-    if (hasNvs && (game.state()==GameState::Off || game.state()==GameState::Over || game.state()==GameState::Won)) {
+    static uint32_t scoreCheckAt;
+    if (hasNvs && now-scoreCheckAt>=1000 && (game.state()==GameState::Off || game.state()==GameState::Over || game.state()==GameState::Won)) {
+        scoreCheckAt=now;
         const uint32_t highs=static_cast<uint32_t>(game.highScore(GameKind::Trail))<<16 | game.highScore(GameKind::Loop);
         if (highs!=savedHighScores) {
-            if (nvs.putUInt("game-hi",highs)!=sizeof(highs)) Serial.println("Game high score save failed");
-            savedHighScores=highs;
+            if (nvs.putUInt("game-hi",highs)==sizeof(highs)) savedHighScores=highs;
+            else Serial.println("Game high score save failed");
+        }
+        uint8_t arcadeScores[ArcadeGames::Count];
+        game.copyArcadeScores(arcadeScores);
+        if (memcmp(arcadeScores,savedArcadeScores,sizeof(arcadeScores))!=0) {
+            if (nvs.putBytes("game-arcade",arcadeScores,sizeof(arcadeScores))==sizeof(arcadeScores))
+                memcpy(savedArcadeScores,arcadeScores,sizeof(arcadeScores));
+            else Serial.println("Arcade high score save failed");
         }
     }
     const uint64_t ms=monotonicMs();
     render(now,ms);
+    static uint32_t localReportAt;
+    if (now-localReportAt>=250) {
+        localReportAt=now;
+        auto current=peripheralsRead(now);
+        current.game_score=game.score();
+        current.game_kind=static_cast<uint8_t>(game.currentKind());
+        current.game_state=static_cast<uint8_t>(game.state());
+        localControlReport(current,lastRendered.columns);
+    }
     if (online(now) && now-lastReport>=500) {
         lastReport=now;
         renderReport(ms);

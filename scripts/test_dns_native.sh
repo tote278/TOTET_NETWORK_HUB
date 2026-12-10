@@ -35,6 +35,9 @@ gcc "${options[@]}" -I components/web_server/include -O2 tests/http_authority_te
 gcc "${options[@]}" -I components/wifi_manager/include -O2 tests/wifi_recovery_test.c \
     components/wifi_manager/wifi_recovery.c -o "$binary"
 "$binary"
+gcc "${options[@]}" -I components/wifi_manager/include -O2 tests/clock_sync_test.c \
+    components/wifi_manager/clock_sync_retry.c -o "$binary"
+"$binary"
 gcc "${options[@]}" -I components/security/include -O2 -shared -fPIC components/security/password_kdf.c -o "$binary"
 python3 tests/password_kdf_vector.py "$binary"
 gcc "${options[@]}" -I shared/uart -O1 -g -fsanitize=address,undefined -no-pie \
@@ -58,5 +61,11 @@ gcc "${options[@]}" -Icomponents/rgb_light/include -O1 -g -fsanitize=address,und
     tests/rgb_model_test.c components/rgb_light/rgb_model.c -o "$binary"
 "$binary"
 g++ -std=c++11 -Wall -Wextra -Werror -Islave/src -O1 -g -fsanitize=address,undefined -no-pie \
-    tests/game_engine_test.cpp slave/src/game_engine.cpp slave/src/display_model.cpp -o "$binary"
+    tests/game_engine_test.cpp slave/src/game_engine.cpp slave/src/arcade_games.cpp slave/src/display_model.cpp -o "$binary"
+"$binary"
+g++ -std=c++11 -Wall -Wextra -Werror -Islave/src -O1 -g -fsanitize=address,undefined -no-pie \
+    tests/local_control_test.cpp slave/src/local_command.cpp -o "$binary"
+"$binary"
+gcc "${options[@]}" -Icomponents/rgb_light/include -O1 -g -fsanitize=address,undefined -no-pie \
+    tests/automation_model_test.c components/rgb_light/automation_model.c -o "$binary"
 "$binary"

@@ -1,4 +1,6 @@
 #include "rgb_light.h"
+#include "display_master.h"
+#include "wifi_manager.h"
 #include "driver/gpio.h"
 #include "driver/ledc.h"
 #include "esp_timer.h"
@@ -8,10 +10,33 @@
 #include <string.h>
 
 static const int pins[]={8,9,10};
-static QueueHandle_t requests;
+static QueueHandle_t requests, rules;
+static TaskHandle_t worker;
 static portMUX_TYPE status_lock=portMUX_INITIALIZER_UNLOCKED;
 static bool active, fault;
 static uint8_t commanded[3];
+static automation_rule_t published_rule;
+static uint32_t automation_fires;
+static bool automation_display_queued;
+
+static bool evaluate(const automation_rule_t *rule,auto_edge_t *edge,uint64_t now,bool *display_queued)
+{
+    const bool network_trigger=rule->trigger==AUTO_STA_DOWN;
+    wifi_dns_network_t network;
+    iot_sample_t sample={0};
+    const bool fresh=display_master_sample(&sample);
+    const auto_input_t input={.sta_online=!network_trigger || wifi_dns_network(&network),
+        .environment_valid=fresh && (sample.valid&IOT_ENVIRONMENT), .temperature=sample.temperature_tenths,
+        .humidity=sample.humidity_tenths, .color_valid=fresh && (sample.valid&IOT_COLOR) && sample.color_calibrated,
+        .color_red=!strcmp(iot_color_label(sample.rgb),"RED")};
+    if (!automation_step(rule,edge,&input,now)) return false;
+    *display_queued=false;
+    if (rule->view && fresh && sample.game_state==0) {
+        const uint8_t data[]={IOT_CONFIG_VIEW,rule->view,rule->rgb.seconds};
+        *display_queued=display_master_queue(TOTET_UART_IOT_CONFIG,data,sizeof(data))==ESP_OK;
+    }
+    return true;
+}
 
 static void shutdown(unsigned count)
 {
@@ -39,13 +64,44 @@ static void rgb_task(void *unused)
 {
     (void)unused;
     rgb_request_t current={0};
+    automation_rule_t rule={0};
+    auto_edge_t edge={0};
     uint64_t started=0;
-    bool setup=false;
+    uint64_t last_evaluated=0;
+    bool setup=false, automatic=false;
     for (;;) {
-        const bool changed=xQueueReceive(requests,&current,setup ? pdMS_TO_TICKS(50) : portMAX_DELAY)==pdTRUE;
+        const TickType_t interval=setup ? pdMS_TO_TICKS(50) : rule.trigger ? pdMS_TO_TICKS(250) : portMAX_DELAY;
+        ulTaskNotifyTake(pdTRUE,interval);
         const uint64_t now=(uint64_t)esp_timer_get_time()/1000;
-        if (changed) started=now;
+        if (xQueueReceive(rules,&rule,0)==pdTRUE) {
+            edge=(auto_edge_t){0};
+            if (automatic) current.mode=RGB_OFF;
+            automatic=false;
+            portENTER_CRITICAL(&status_lock);
+            published_rule=rule;
+            automation_fires=0;
+            automation_display_queued=false;
+            portEXIT_CRITICAL(&status_lock);
+        }
+        const bool manual=xQueueReceive(requests,&current,0)==pdTRUE;
+        if (manual) { started=now; automatic=false; }
+        if (rule.trigger && now-last_evaluated>=250) {
+            last_evaluated=now;
+            bool display_queued;
+            if (evaluate(&rule,&edge,now,&display_queued)) {
+                if (!manual && (current.mode==RGB_OFF || automatic || now-started>=(uint64_t)current.seconds*1000)) {
+                    current=rule.rgb;
+                    started=now;
+                    automatic=true;
+                }
+                portENTER_CRITICAL(&status_lock);
+                ++automation_fires;
+                automation_display_queued=display_queued;
+                portEXIT_CRITICAL(&status_lock);
+            }
+        }
         uint8_t duty[3];
+        if (current.mode==RGB_MIRROR && !display_master_color(current.color)) memset(current.color,0,3);
         bool on=rgb_render(&current,now-started,duty);
         bool error=false;
         if (on && !setup) { setup=install(); error=!setup; }
@@ -66,10 +122,12 @@ static void rgb_task(void *unused)
 esp_err_t rgb_light_start(void)
 {
     requests=xQueueCreate(1,sizeof(rgb_request_t));
-    if (!requests) return ESP_ERR_NO_MEM;
-    if (xTaskCreate(rgb_task,"totet_rgb",2560,NULL,2,NULL)==pdPASS) return ESP_OK;
-    vQueueDelete(requests);
+    rules=xQueueCreate(1,sizeof(automation_rule_t));
+    if (requests && rules && xTaskCreate(rgb_task,"totet_rgb",3072,NULL,2,&worker)==pdPASS) return ESP_OK;
+    if (requests) vQueueDelete(requests);
+    if (rules) vQueueDelete(rules);
     requests=NULL;
+    rules=NULL;
     return ESP_ERR_NO_MEM;
 }
 
@@ -77,7 +135,34 @@ esp_err_t rgb_light_request(const rgb_request_t *req)
 {
     if (!requests) return ESP_ERR_INVALID_STATE;
     if (!rgb_request_valid(req)) return ESP_ERR_INVALID_ARG;
-    return xQueueOverwrite(requests,req)==pdTRUE ? ESP_OK : ESP_FAIL;
+    if (xQueueOverwrite(requests,req)!=pdTRUE) return ESP_FAIL;
+    xTaskNotifyGive(worker);
+    return ESP_OK;
+}
+
+esp_err_t automation_request(const automation_rule_t *rule)
+{
+    if (!rules) return ESP_ERR_INVALID_STATE;
+    if (!automation_rule_valid(rule)) return ESP_ERR_INVALID_ARG;
+    if (xQueueOverwrite(rules,rule)!=pdTRUE) return ESP_FAIL;
+    xTaskNotifyGive(worker);
+    return ESP_OK;
+}
+
+cJSON *automation_status(void)
+{
+    portENTER_CRITICAL(&status_lock);
+    const automation_rule_t rule=published_rule;
+    const uint32_t fires=automation_fires;
+    const bool display_queued=automation_display_queued;
+    portEXIT_CRITICAL(&status_lock);
+    cJSON *status=cJSON_CreateObject();
+    if (!status) return NULL;
+    cJSON_AddBoolToObject(status,"available",rules!=NULL);
+    cJSON_AddNumberToObject(status,"trigger",rule.trigger);
+    cJSON_AddNumberToObject(status,"fires",fires);
+    cJSON_AddBoolToObject(status,"display_queued",display_queued);
+    return status;
 }
 
 cJSON *rgb_light_status(void)

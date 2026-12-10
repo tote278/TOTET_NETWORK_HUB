@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0-alpha.2-time.1 · 2026-12-11
+
+- MASTER thử NTP dự phòng sau 20 giây chưa nhận thời gian, giữ thử lại có giới hạn cho đến khi đồng bộ và ghi sự kiện thời gian đã hợp lệ. SLAVE tiếp tục nhận UTC epoch qua UART và hiển thị UTC+7. [Kiểm thử](reports/V040_ALPHA2.md)
+
+## 0.4.0-alpha.2 · 2026-12-11
+
+- SLAVE có thêm Paddle, Bricks, Runner, Orbit, Road, Glide và Stack, menu joystick/keypad, điểm cao lưu NVS và chế độ LED đọc nhiệt độ, độ ẩm, tên màu.
+- MASTER thêm điều khiển và hiệu chuẩn ngoại vi, đồng bộ màu RGB, điều khiển game và Automation với ngưỡng, thời gian giữ, tự tắt RGB và thông báo LED tạm thời.
+- SLAVE có hai profile radio theo ngân sách Flash đang dùng. Profile AP phục vụ dashboard offline. Profile BLE dùng GATT bảo vệ bằng mã ghép cặp. Gói app-only giữ layout hiện có. [Kết quả](reports/V040_ALPHA2.md)
+
 ## 0.4.0-alpha.1 · 2026-12-10
 
 - SLAVE bổ sung driver joystick ADC1, DHT11 qua RMT và TCS3200 qua PCNT, cấu hình từng ngoại vi và hiệu chuẩn local. MASTER hiển thị telemetry trên trang Ngoại vi và điều khiển RGB PWM từ phiên quản trị.

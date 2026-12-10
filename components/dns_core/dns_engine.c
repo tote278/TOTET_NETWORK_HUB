@@ -94,7 +94,9 @@ bool dns_request_parse(const uint8_t *packet, size_t length, dns_request_t *req)
 static bool resources(const uint8_t *packet, size_t length, size_t cursor, uint32_t age,
                       uint8_t *writable, uint32_t *minimum)
 {
-    unsigned records = (unsigned)read16(packet + 6) + read16(packet + 8) + read16(packet + 10);
+    const unsigned additional_start = (unsigned)read16(packet + 6) + read16(packet + 8);
+    const unsigned records = additional_start + read16(packet + 10);
+    bool opt_seen = false;
     char name[DNS_NAME_CAP];
     for (unsigned i = 0; i < records; ++i) {
         size_t n;
@@ -118,9 +120,9 @@ static bool resources(const uint8_t *packet, size_t length, size_t cursor, uint3
             if (minimum && value < *minimum) {
                 *minimum = value;
             }
-        } else if (name[0] || i < (unsigned)read16(packet + 6) + read16(packet + 8) ||
-                   read16(packet + 10) != 1 || (minimum && ((value >> 16) || size))) {
-            return false;
+        } else {
+            if (name[0] || i < additional_start || opt_seen || (minimum && ((value >> 16) || size))) return false;
+            opt_seen = true;
         }
         cursor += 10 + size;
     }

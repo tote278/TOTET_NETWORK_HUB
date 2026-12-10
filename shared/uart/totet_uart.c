@@ -17,7 +17,7 @@ uint16_t totet_uart_crc16(const uint8_t *data, size_t length)
 
 static bool valid_type(uint8_t type)
 {
-    return type >= TOTET_UART_HELLO && type <= TOTET_UART_GAME_COMMAND;
+    return type >= TOTET_UART_HELLO && type <= TOTET_UART_IOT_CONFIG;
 }
 
 size_t totet_uart_encode(const totet_uart_frame_t *frame, uint8_t *wire, size_t capacity)

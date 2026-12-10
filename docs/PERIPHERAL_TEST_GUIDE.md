@@ -1,5 +1,12 @@
 # Kiểm thử ngoại vi V0.4
 
+## Alpha.2 local offline
+
+- Dùng profile AP RAM trên COM10. Tại USB serial 115200 gửi `local ap <khóa-cục-bộ>` với khóa đã lưu riêng, 12–40 ký tự ASCII liền nhau. COM10 trả `TOTET-LOCAL http://192.168.4.1/`. Mở bằng điện thoại trên SSID `TOTET-LOCAL`. Trang đọc framebuffer và số đo SLAVE, chọn đồng hồ, nhiệt độ, độ ẩm, màu và điều khiển game. Lệnh `local off` tắt AP. Khi reboot cần bật lại qua USB. AP chỉ phục vụ mạng cục bộ.
+- Profile BLE dùng tên `TOTET-LOCAL`. Bật từ USB bằng `local ble <PIN-sáu-chữ-số>` và chọn PIN khác mặc định. Service UUID `3c1dcc00-7e7b-4605-a8b3-f26c1ba4ec00`, characteristic ghi `3c1dcc01-7e7b-4605-a8b3-f26c1ba4ec00`, đọc `3c1dcc02-7e7b-4605-a8b3-f26c1ba4ec00`. Client dùng BLE GATT ghép cặp theo mã, kết nối mã hóa có xác thực MITM và đọc mẫu nhị phân theo `iot_link.h`. Có thể gửi ASCII `view 1`, `game 2 2`, `key 4`, `menu` và `exit`. `view 1..4` chọn nhiệt độ, độ ẩm, màu hoặc xoay vòng, `view 5` vào đồng hồ. `key` chấp nhận `2/4/5/6/8/A/C/0/#`. `local off` ngừng quảng bá và ngắt client BLE.
+- Automation có một rule runtime. Chọn nhiệt độ hoặc độ ẩm cao, thấy đỏ, hoặc STA MASTER mất Wi-Fi. Rule dùng trạng thái còn mới, giữ điều kiện trong 2 giây với cảm biến hoặc 5 giây khi mất STA. Khi chọn LED, SLAVE hiển thị tạm 5–60 giây trong lúc rảnh. Rule chạy cho tới lệnh tắt hoặc reboot MASTER.
+- Để bật HW-479 trắng toàn phần trên MASTER, chọn **Ngoại vi → RGB Studio → Màu cố định**, màu `#ffffff`, độ sáng `100` và thời gian tự tắt. Dùng **Tắt RGB** để ngắt sớm. `100%` là PWM tối đa của cấu hình GPIO8/9/10. Giữ các điện trở hạn dòng hiện có.
+
 Trên các candidate alpha.1, COM10 dùng Arduino ESP32; COM20 dùng profile N16R8 ESP-IDF. Xác minh cổng, bridge, MAC, ảnh SHA-256 và vị trí app trước khi nạp. Bản chạy ổn định để rollback là SLAVE `display.3` và MASTER `dev.2`. Dùng quy trình app-only đã duyệt và giữ backup Flash trong `.local`. [Pinout](PINOUT.md) · [Nạp firmware](BUILD_AND_FLASH.md) · [Rollback](ROLLBACK.md)
 
 ## SLAVE COM10 ở 115200 baud

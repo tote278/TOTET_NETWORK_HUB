@@ -6,6 +6,8 @@
 #include "esp_mac.h"
 #include "esp_netif.h"
 #include "esp_netif_sntp.h"
+#include "clock_sync_retry.h"
+#include <time.h>
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
@@ -83,6 +85,8 @@ static void connection_worker(void *arg)
     wifi_recovery_t state;
     wifi_recovery_begin(&state, esp_timer_get_time() / 1000, configured, trial_at_boot);
     bool ntp_started = false;
+    bool clock_reported = false;
+    clock_sync_retry_t clock_retry={0};
     bool rollback_waiting = false;
     int64_t rollback_retry = 0;
     for (;;) {
@@ -106,10 +110,6 @@ static void connection_worker(void *arg)
             if (event.event == WIFI_GOT_IP && state.leased) {
                 printf("TOTET STA IPv4: " IPSTR "\n", IP2STR(&event.address));
                 system_record("wifi_connected");
-                if (!ntp_started) {
-                    const esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
-                    ntp_started = esp_netif_sntp_init(&config) == ESP_OK;
-                }
                 if (!atomic_load(&mdns_active) && mdns_init() == ESP_OK) {
                     if (mdns_hostname_set(MDNS_NAME) == ESP_OK &&
                         mdns_service_add(NULL, "_http", "_tcp", 80, NULL, 0) == ESP_OK) {
@@ -164,6 +164,19 @@ static void connection_worker(void *arg)
         }
         atomic_store(&online, state.leased);
         atomic_store(&wifi_phase, state.phase);
+        const bool synchronized=time(NULL)>=1704067200;
+        if (synchronized && !clock_reported) {
+            clock_reported=true;
+            system_record("clock_synchronized");
+        }
+        const clock_ntp_server_t server=clock_sync_next(&clock_retry,state.leased,synchronized,now);
+        if (server!=CLOCK_NTP_WAIT) {
+            if (ntp_started) esp_netif_sntp_deinit();
+            const bool primary=server==CLOCK_NTP_POOL;
+            const esp_sntp_config_t config=ESP_NETIF_SNTP_DEFAULT_CONFIG(primary ? "pool.ntp.org" : "time.windows.com");
+            ntp_started=esp_netif_sntp_init(&config)==ESP_OK;
+            system_record(!ntp_started ? "clock_sntp_init_failed" : primary ? "clock_sntp_pool" : "clock_sntp_fallback");
+        }
     }
 }
 

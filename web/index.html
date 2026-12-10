@@ -139,6 +139,34 @@
         <section data-page="peripherals" class="panel page-panel" hidden>
           <div class="section-head"><h2 data-l="peripherals">Ngoại vi ESP32</h2></div>
           <p id="peripheral-status" class="feedback" role="status"></p>
+          <details class="module-extra">
+            <summary data-l="iotConfigure">Cấu hình ngoại vi</summary>
+            <fieldset id="iot-config-controls" class="settings-form" disabled>
+              <label><span data-l="iotWiring">Đã xác minh chân, mức điện áp và pull-up ngoài cho SW</span><input id="iot-wired" type="checkbox"></label>
+              <div class="inline-form">
+                <label><span>Driver</span><select id="iot-driver"><option value="1">Joystick</option><option value="2">DHT11</option><option value="4">TCS3200</option><option value="8">Joystick SW</option></select></label>
+                <button type="button" data-iot-enable="1" data-l="iotOn">Bật</button><button type="button" data-iot-enable="0" data-l="iotOff">Tắt</button>
+                <button type="button" data-iot-command="5" data-l="iotAxisConfirm">Xác nhận hướng joystick</button>
+              </div>
+              <form id="iot-axis" class="inline-form">
+                <label><span>Axis</span><select name="axis"><option value="0">X</option><option value="1">Y</option></select></label>
+                <label><span>Min</span><input name="low" type="number" min="0" max="4095" value="0" required></label>
+                <label><span>Center</span><input name="center" type="number" min="0" max="4095" value="2048" required></label>
+                <label><span>Max</span><input name="high" type="number" min="0" max="4095" value="4095" required></label>
+                <label><span>Dead zone (‰)</span><input name="deadzone" type="number" min="0" max="400" value="120" required></label>
+                <label><span data-l="iotSensitivity">Độ nhạy (%)</span><input name="sensitivity" type="number" min="25" max="200" value="100" required></label>
+                <label><span data-l="iotInvert">Đảo hướng</span><input name="invert" type="checkbox"></label>
+                <button type="submit" data-l="save">Lưu</button>
+              </form>
+              <div class="inline-form">
+                <button type="button" data-iot-command="3" data-l="iotWhite">Lưu mẫu trắng</button>
+                <button type="button" data-iot-command="4" data-l="iotBlack">Lưu mẫu đen</button>
+                <label><span>LED Matrix</span><select id="iot-view"><option value="0" data-l="iotOff">Tắt</option><option value="1" data-l="iotTemp">Nhiệt độ</option><option value="2" data-l="iotHumidity">Độ ẩm</option><option value="3" data-l="rgbColor">Màu</option><option value="4" data-l="iotCycle">Luân phiên</option></select></label>
+                <button type="button" id="iot-view-apply" data-l="save">Lưu</button>
+              </div>
+            </fieldset>
+            <p id="iot-config-message" class="feedback" role="status"></p>
+          </details>
           <div class="peripheral-grid">
             <section class="module-extra">
               <h3 data-l="environmentTitle">Nhiệt độ và độ ẩm</h3>
@@ -170,13 +198,33 @@
                     <label><span data-l="rgbColor">Màu</span><input name="color" type="color" value="#47c88b"></label>
                     <label><span data-l="displayBrightness">Độ sáng</span><input name="brightness" type="number" min="0" max="100" value="20" required></label>
                     <label><span data-l="displayEffect">Hiệu ứng</span><select name="mode">
-                      <option value="1" data-l="rgbStatic">Màu cố định</option><option value="2" data-l="rgbBlink">Nhấp nháy</option><option value="3" data-l="rgbBreathe">Sáng tối dần</option><option value="4" data-l="rgbRainbow">Cầu vồng</option>
+                      <option value="1" data-l="rgbStatic">Màu cố định</option><option value="2" data-l="rgbBlink">Nhấp nháy</option><option value="3" data-l="rgbBreathe">Sáng tối dần</option><option value="4" data-l="rgbRainbow">Cầu vồng</option><option value="5" data-l="rgbMirror">Theo màu TCS3200</option>
                     </select></label>
                     <label><span data-l="rgbSeconds">Tự tắt (giây)</span><input name="seconds" type="number" min="5" max="3600" value="60" required></label>
                   </div>
                   <div class="inline-form"><button type="submit" data-l="rgbApply">Bật RGB</button><button id="rgb-off" type="button" data-l="rgbOff">Tắt RGB</button></div>
                 </fieldset>
               </form>
+            </section>
+            <section class="module-extra"><h3>Automation Studio</h3>
+              <p id="automation-status" class="feedback" role="status"></p>
+              <form id="automation-form"><fieldset id="automation-controls" class="settings-form" disabled>
+                <label><span data-l="rgbWired">Đã kiểm dây và điện trở HW-479</span><input name="wired" type="checkbox"></label>
+                <div class="inline-form">
+                  <label><span data-l="autoTrigger">Điều kiện</span><select name="trigger">
+                    <option value="1" data-l="autoTemp">Nhiệt độ cao</option><option value="2" data-l="autoHumidity">Độ ẩm cao</option>
+                    <option value="3" data-l="autoRed">Nhận diện đỏ</option><option value="4" data-l="autoNetwork">MASTER mất Wi-Fi</option>
+                  </select></label>
+                  <label id="automation-threshold"><span data-l="autoThreshold">Ngưỡng (°C hoặc %)</span><input name="threshold" type="number" min="1" max="60" step="0.1" value="30" required></label>
+                  <label><span data-l="rgbColor">Màu</span><input name="color" type="color" value="#ff6419"></label>
+                  <label><span data-l="displayBrightness">Độ sáng</span><input name="brightness" type="number" min="1" max="25" value="12" required></label>
+                  <label><span data-l="rgbSeconds">Tự tắt (giây)</span><input name="seconds" type="number" min="5" max="60" value="15" required></label>
+                  <label><span data-l="autoDisplay">Màn hình LED</span><select name="view">
+                    <option value="0" data-l="autoKeep">Giữ màn hình hiện tại</option><option value="1" data-l="autoTempView">Nhiệt độ</option><option value="2" data-l="autoHumidityView">Độ ẩm</option><option value="3" data-l="rgbColor">Màu</option>
+                  </select></label>
+                </div>
+                <div class="inline-form"><button type="submit" data-l="autoEnable">Bật quy tắc</button><button id="automation-off" type="button" data-l="autoDisable">Tắt quy tắc</button></div>
+              </fieldset></form>
             </section>
           </div>
         </section>
@@ -193,6 +241,10 @@
             <div class="inline-form">
               <label><span data-l="gameDifficulty">Độ khó</span><select id="game-level"><option value="1" data-l="gameEasy">Dễ</option><option value="2" data-l="gameNormal" selected>Vừa</option><option value="3" data-l="gameHard">Khó</option></select></label>
               <button type="button" data-game="2">Trail</button><button type="button" data-game="3">Loop</button>
+              <button type="button" data-game="5" data-game-new>Paddle</button><button type="button" data-game="6" data-game-new>Bricks</button>
+              <button type="button" data-game="7" data-game-new>Runner</button><button type="button" data-game="8" data-game-new>Orbit</button>
+              <button type="button" data-game="9" data-game-new>Race</button><button type="button" data-game="10" data-game-new>Glide</button>
+              <button type="button" data-game="11" data-game-new>Stack</button>
               <button type="button" data-game="4" data-l="gamePause">Tạm dừng / tiếp tục</button>
               <button type="button" data-game="0" data-l="gameExit">Thoát game</button>
             </div>

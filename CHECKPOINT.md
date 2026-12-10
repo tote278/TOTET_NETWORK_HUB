@@ -1,4 +1,19 @@
-# Checkpoint · 10/12/2026 · V0.4 alpha.1
+# Checkpoint · 11/12/2026 · V0.4 alpha.2
+
+- Windows Wi-Fi 23 dùng DNS Automatic DHCP `192.0.2.1` và `123.23.23.23`. Không trỏ máy tính vào Hub. Hai lượt A/B đã hoàn tất. MASTER alpha.1 `WIFI_PS_NONE` thắng và được chọn cho alpha.2. [Số liệu](reports/V040_ALPHA2.md)
+- **PASS_HARDWARE alpha.1** Joystick ADC và Trail, DHT11, hiệu chuẩn trắng/đen TCS3200, mẫu đỏ, HW-479 đủ ba màu và hai hiệu ứng. Công tắc joystick chờ xác nhận pull-up ngoài. Loop đã xác nhận bắt đầu, mẫu hiển thị, pause/resume và thoát qua REST/UART. Lượt quan sát restart chưa kết luận.
+- **PASS_HARDWARE alpha.2** MASTER COM20 đang chạy `0.4.0-alpha.2-time.1-perf-none` tại `192.0.2.109`. SLAVE COM10 chạy alpha.2 AP RAM. Đọc Flash độc lập khớp app và phần bảo vệ. Dashboard LIVE, UART, tám game qua REST và Trail đã có bằng chứng, số đo lên LED, RGB theo màu, thử Automation và DNS smoke qua. Người dùng xác nhận AP `TOTET-LOCAL` hiển thị số đo và điều khiển LED từ điện thoại.
+- **PASS_HARDWARE HW-479** Trắng 100% trên MASTER cho PWM `[255,255,255]`, tự tắt về `[0,0,0]` sau lượt hẹn 90 giây. Đây là giá trị PWM đọc qua API.
+- **PASS_HARDWARE đồng bộ giờ sau sửa.** Bản gốc từng trả `utc=0` và `NO SYNC`. Với time.1, MASTER chọn NTP dự phòng tại giây 23, nhận giờ ở giây 24. COM10 nhận epoch qua UART, tuổi sync 368 ms, giờ `00:22:05` UTC+7 ngày 11/12/2026 và có framebuffer đồng hồ. AP SLAVE giữ kết nối sau reboot MASTER. Profile BLE chờ phiên kiểm riêng. [Báo cáo](reports/V040_ALPHA2.md) · [Tự chỉnh sửa](docs/HUONG_DAN_TU_CHINH_SUA.md)
+
+## Checkpoint lịch sử · 10/12/2026 · ưu tiên ổn định DNS
+
+**DNS Windows Automatic DHCP trên SSID `TEST-NETWORK`.** Người dùng yêu cầu giữ nguyên Wi‑Fi và DNS hệ thống. MASTER `192.0.2.109` còn chạy dev.2, SLAVE COM10 đã nạp alpha.1 app-only trước lượt chẩn đoán và qua boot, UART, phím `1`, đồng hồ. Dừng phần mở rộng V0.4. Giữ việc kích hoạt lại DNS AdBlock trên máy khách sau xác nhận riêng. [Bằng chứng DNS](reports/DNS_INCIDENT_2026-12-10.md)
+
+- **PASS** Google HTTPS hiện hoạt động. Truy vấn Hub trực tiếp qua bộ A/AAAA, UDP/TCP và kiểm EDNS/CNAME/TCP fallback. **FAIL** độ trễ tới MASTER còn cao, ICMP trung bình 80 ms so với 3 ms ở router. Ở lượt 35 hostname browser, chưa có bằng chứng denylist khóa Facebook feed hoặc YouTube. Một hostname video YouTube trả NXDOMAIN từ cả ba resolver.
+- **PASS_HOST / PASS_BUILD** sửa parser EDNS chấp nhận OPT chung với Additional khác. Hai build MIN_MODEM/NONE chuẩn bị đo A/B. **UNKNOWN** nguyên nhân hoàn chỉnh của sự cố Facebook/YouTube ban đầu, tải toàn bộ phiên đăng nhập và hiệu ứng DTIM thực. Candidate chưa nạp. [Hướng dẫn DNS](docs/DNS_SETUP.md)
+
+## Checkpoint V0.4 alpha.1
 
 **Phase 0** đã đối chiếu pinout, board, tài nguyên và gói firmware rollback. **Phase 1** có candidate joystick, DHT11, TCS3200, RGB và trang ngoại vi. **Phase 2** có game engine, Trail/Loop, keypad/joystick, score/pause/restart và Game Center. Candidate MASTER N16R8, MASTER base và SLAVE đã qua build/host. Các board đang dùng baseline cũ. Kiểm phần cứng và các game còn lại của nhóm A là cổng tiếp theo. [Trạng thái đầy đủ, liên kết và SHA](reports/V0.4_TEST_REPORT.md)
 

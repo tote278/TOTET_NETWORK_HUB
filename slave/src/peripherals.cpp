@@ -235,6 +235,37 @@ bool save(const Settings &value)
 {
     return nvsOpen && preferences.putBytes("config",&value,sizeof(value))==sizeof(value);
 }
+
+bool setEnabled(uint8_t mask,bool enabled,uint32_t now)
+{
+    auto next=settings;
+    if (enabled) next.enabled|=mask;
+    else next.enabled&=~mask;
+    if (mask==IOT_JOYSTICK && !enabled) next.enabled&=~IOT_SWITCH;
+    if ((next.enabled&IOT_SWITCH) && !(next.enabled&IOT_JOYSTICK)) return false;
+    if (next.enabled!=settings.enabled && !save(next)) return false;
+    apply(next.enabled,now);
+    return true;
+}
+
+bool saveAxis(unsigned axis, const AxisCalibration &cal)
+{
+    auto next=settings;
+    (axis==0 ? next.x : next.y)=cal;
+    if (!cal.valid() || !save(next)) return false;
+    settings=next; firstAxis=true;
+    return true;
+}
+
+bool saveColor(bool white,uint32_t now)
+{
+    if (!(sample.valid&IOT_COLOR) || now-colorSampleAt>=950) return false;
+    auto next=settings;
+    memcpy(white ? next.color.white : next.color.dark,sample.hz,sizeof(sample.hz));
+    if (!save(next)) return false;
+    settings=next;
+    return true;
+}
 }
 
 void peripheralsBegin()
@@ -266,6 +297,20 @@ iot_sample_t peripheralsRead(uint32_t now)
     return current;
 }
 
+bool peripheralsConfigure(const uint8_t *b,size_t n,uint32_t now)
+{
+    if (!iot_config_valid(b,n)) return false;
+    if (b[0]==IOT_CONFIG_ENABLE) return setEnabled(b[1],b[2],now);
+    if (b[0]==IOT_CONFIG_AXIS) {
+        const auto u16=[](const uint8_t *a){ return static_cast<uint16_t>(a[0]<<8 | a[1]); };
+        const AxisCalibration axis={u16(b+2),u16(b+4),u16(b+6),u16(b+8),b[10],b[11]!=0};
+        return saveAxis(b[1],axis);
+    }
+    if (b[0]==IOT_CONFIG_JOY_VERIFIED && axisConfigured && !firstAxis) { axisConfirmed=true; return true; }
+    if (b[0]==IOT_CONFIG_COLOR_WHITE || b[0]==IOT_CONFIG_COLOR_BLACK) return saveColor(b[0]==IOT_CONFIG_COLOR_WHITE,now);
+    return false;
+}
+
 bool peripheralConsole(const char *line,uint32_t now)
 {
     if (strcmp(line,"iot")==0) {
@@ -288,14 +333,7 @@ bool peripheralConsole(const char *line,uint32_t now)
         if (strncmp(line+4,names[i],len)!=0 || line[4+len]!=' ') continue;
         const char *value=line+5+len;
         if (strcmp(value,"on")!=0 && strcmp(value,"off")!=0) break;
-        auto next=settings;
-        if (strcmp(value,"on")==0) next.enabled|=1u<<i;
-        else next.enabled&=~(1u<<i);
-        if (i==0 && !(next.enabled&IOT_JOYSTICK)) next.enabled&=~IOT_SWITCH;
-        if ((next.enabled&IOT_SWITCH) && !(next.enabled&IOT_JOYSTICK)) break;
-        if (next.enabled!=settings.enabled && !save(next)) { Serial.println("IoT settings save failed"); return true; }
-        apply(next.enabled,now);
-        Serial.println("IoT configuration saved");
+        Serial.println(setEnabled(1u<<i,strcmp(value,"on")==0,now) ? "IoT configuration saved" : "IoT command rejected");
         return true;
     }
     unsigned low,center,high,deadzone,sensitivity,invert;
@@ -303,16 +341,11 @@ bool peripheralConsole(const char *line,uint32_t now)
     if (sscanf(line,"iot axis %c %u %u %u %u %u %u %c",&axis,&low,&center,&high,&deadzone,&sensitivity,&invert,&extra)==7 &&
         (axis=='x' || axis=='y') && high<=4095 && low<=4095 && center<=4095 && deadzone<=400 && sensitivity<=200 && invert<=1) {
         const AxisCalibration cal={uint16_t(low),uint16_t(center),uint16_t(high),uint16_t(deadzone),uint8_t(sensitivity),invert!=0};
-        auto next=settings;
-        (axis=='x' ? next.x : next.y)=cal;
-        if (cal.valid() && save(next)) { settings=next; firstAxis=true; Serial.println("IoT axis saved"); return true; }
+        if (saveAxis(axis=='y',cal)) { Serial.println("IoT axis saved"); return true; }
     }
     if ((sample.valid&IOT_COLOR) && now-colorSampleAt<950 &&
         (strcmp(line+4,"white")==0 || strcmp(line+4,"black")==0)) {
-        auto next=settings;
-        uint32_t *target=strcmp(line+4,"white")==0 ? next.color.white : next.color.dark;
-        memcpy(target,sample.hz,sizeof(sample.hz));
-        if (save(next)) { settings=next; Serial.println("IoT color calibration saved"); return true; }
+        if (saveColor(strcmp(line+4,"white")==0,now)) { Serial.println("IoT color calibration saved"); return true; }
     }
     Serial.println("IoT command rejected");
     return true;

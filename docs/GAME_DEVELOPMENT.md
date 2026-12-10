@@ -1,5 +1,7 @@
 # Game Center 32×8
 
+Trong alpha.2, giữ **A** để vào menu. Gạt trái/phải hoặc nhấn **4/6** để chọn Trail, Loop, Paddle, Bricks, Runner, Orbit, Road, Glide hoặc Stack. Chọn mức bằng **2/8**, khởi động bằng **5** hoặc **A**. Trong game, **A** thực hiện thao tác riêng của trò, **5** pause/resume, **0** chơi lại, **C** về menu, **#** về preset LED. Điểm cao alpha.2 lưu ở NVS khi về trạng thái kết thúc hoặc thoát.
+
 Alpha.1 có hai game theo cơ chế rắn. **Trail** kết thúc khi chạm vách hoặc thân. **Loop** nối các cạnh và vẫn thua khi chạm thân. Ăn điểm sáng để tăng chiều dài và điểm, lấp đầy lưới để thắng. Hiển thị điểm và kỷ lục sau lượt chơi.
 
 Giữ **A** để mở menu SLAVE. Chọn độ khó **1–3**, dùng **A** cho Trail hoặc **B** cho Loop. **2 / 4 / 6 / 8** điều hướng, **5** tạm dừng, **0** chơi lại, **C** về menu, **#** thoát và trở về preset đang dùng. Trong game có thể dùng trục joystick đã xác minh để điều hướng, nút joystick được xác nhận có thể tạm dừng. Trang **Game Center** trên MASTER alpha.1 có điều khiển phiên và preview framebuffer thật qua UART. Có thể chơi chỉ bằng keypad khi MASTER offline.

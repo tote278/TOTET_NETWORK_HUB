@@ -1,5 +1,9 @@
 # TOTET Network Hub
 
+- 11/12/2026, người dùng duyệt nạp app-only MASTER COM20 `0.4.0-alpha.2-time.1-perf-none` tại `0x10000`, SHA-256 ZIP `b3e53ba0cb7a2e22f1dd8364038b4abfcfc9387efb60a7d8b39dd66bc117333f`. Dùng alpha.2 NONE làm rollback. Giữ SLAVE AP RAM và Windows Automatic DHCP trong lần nạp này.
+- 11/12/2026, người dùng duyệt thêm app-only COM10 bản AP RAM ZIP SHA-256 `213313a75dd2731cb46595f1d2786de98c9f8e798cde1c2fa7a5d5c2e4a6b2b8`. Wi-Fi AP dùng RAM. Kiểm bằng điện thoại để Windows giữ nguyên kết nối và DNS Automatic DHCP.
+- 11/12/2026 phiên alpha.2. Windows Wi-Fi giữ Automatic DHCP trong mọi bước nạp. Người dùng duyệt app-only `0x10000` cho SLAVE AP COM10 ZIP SHA-256 `d73fbd0e833d2c11ea71e8c416175a8cc5bd135e93194fa22a669fdf3e09d3c9` và MASTER NONE COM20 ZIP SHA-256 `2ad114d2429894f72942ab9dd9d47f04f81cdbcc27a61f413e50b101254398f9`. Rollback dùng SLAVE alpha.1 và MASTER alpha.1 NONE. Lần nạp BLE, sửa AP hoặc đổi partition cần phê duyệt riêng. [Báo cáo](reports/V040_ALPHA2.md)
+
 - 10/12/2026, người dùng yêu cầu nạp trực tiếp app-only `display.3` vào SLAVE COM10 để dùng font 8 hàng. Đối chiếu CP210x, MAC, JEDEC, app cũ và SHA-256 gói, ghi app0 `0x10000`, đọc ROM xác minh và đối chiếu vùng bảo vệ. MASTER vẫn dev.2. Phê duyệt này áp dụng cho gói `display.3` đã nạp. [Bằng chứng](reports/V030_DISPLAY_RELIABILITY.md).
 
 - 10/12/2026 Smart Display. Người dùng duyệt app-only tại `0x10000` cho SLAVE COM10 `display.1`, sau đó duyệt riêng `display.2` sửa GPIO19 keypad bị Arduino SPI mặc định chiếm. Hai gói đã đọc lại digest và giữ vùng ngoài app. MASTER COM20 tiếp tục dev.2. Luồng UART, GPIO và nguồn giữ theo pinout hiện tại. Phê duyệt này chỉ áp dụng cho hai gói đã xác minh. [Báo cáo](reports/V030_DISPLAY_RELIABILITY.md).

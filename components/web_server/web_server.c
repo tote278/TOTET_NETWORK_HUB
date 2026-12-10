@@ -507,6 +507,7 @@ static esp_err_t handle_read(httpd_req_t *req, const char *route)
     if (strcmp(route, "display/status") == 0) return json(req, display_master_status());
     if (strcmp(route, "iot/peripherals") == 0) return json(req, display_master_iot());
     if (strcmp(route, "iot/rgb") == 0) return json(req, rgb_light_status());
+    if (strcmp(route, "iot/automation") == 0) return json(req, automation_status());
     if (dns_service_available()) {
         if (strcmp(route, "dns/upstreams") == 0) return json(req, dns_service_upstreams());
         if (strcmp(route, "dns/stats") == 0) return json(req, dns_service_stats());
@@ -674,7 +675,7 @@ static esp_err_t rgb_command(httpd_req_t *req,const cJSON *body)
 {
     uint32_t mode, brightness, seconds;
     rgb_request_t settings={0};
-    if (!display_number(cJSON_GetObjectItemCaseSensitive(body,"mode"),RGB_RAINBOW,&mode))
+    if (!display_number(cJSON_GetObjectItemCaseSensitive(body,"mode"),RGB_MIRROR,&mode))
         return error(req,"400 Bad Request","invalid_input");
     settings.mode=mode;
     if (mode!=RGB_OFF) {
@@ -705,6 +706,51 @@ static esp_err_t game_command(httpd_req_t *req,const cJSON *body)
     return json(req,display_master_status());
 }
 
+static esp_err_t automation_command(httpd_req_t *req,const cJSON *body)
+{
+    uint32_t trigger, threshold, view, brightness, seconds;
+    automation_rule_t rule={0};
+    if (!display_number(cJSON_GetObjectItemCaseSensitive(body,"trigger"),AUTO_STA_DOWN,&trigger))
+        return error(req,"400 Bad Request","invalid_input");
+    rule.trigger=trigger;
+    if (trigger!=AUTO_OFF) {
+        if (!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(body,"wired")) ||
+            !display_number(cJSON_GetObjectItemCaseSensitive(body,"threshold"),1000,&threshold) ||
+            !display_number(cJSON_GetObjectItemCaseSensitive(body,"view"),IOT_VIEW_CYCLE,&view) ||
+            !display_number(cJSON_GetObjectItemCaseSensitive(body,"brightness"),25,&brightness) ||
+            !display_number(cJSON_GetObjectItemCaseSensitive(body,"seconds"),60,&seconds) ||
+            !display_bytes(cJSON_GetObjectItemCaseSensitive(body,"color"),rule.rgb.color,3))
+            return error(req,"400 Bad Request","invalid_input");
+        rule.threshold=threshold;
+        rule.view=view;
+        rule.rgb.mode=RGB_STATIC;
+        rule.rgb.brightness=brightness;
+        rule.rgb.seconds=seconds;
+    }
+    const esp_err_t result=automation_request(&rule);
+    if (result==ESP_ERR_INVALID_ARG) return error(req,"400 Bad Request","invalid_input");
+    if (result!=ESP_OK) return error(req,"503 Service Unavailable","not_implemented");
+    httpd_resp_set_status(req,"202 Accepted");
+    return ok(req);
+}
+
+static esp_err_t peripheral_config(httpd_req_t *req,const cJSON *body)
+{
+    const cJSON *command=cJSON_GetObjectItemCaseSensitive(body,"command");
+    uint8_t data[12];
+    const int size=cJSON_GetArraySize(command);
+    if (size<1 || size>(int)sizeof(data) || !display_bytes(command,data,size))
+        return error(req,"400 Bad Request","invalid_input");
+    if ((data[0]==IOT_CONFIG_ENABLE && size==3 && data[2] &&
+         !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(body,"wired"))))
+        return error(req,"400 Bad Request","invalid_input");
+    const esp_err_t result=display_master_queue(TOTET_UART_IOT_CONFIG,data,size);
+    if (result==ESP_ERR_INVALID_ARG) return error(req,"400 Bad Request","invalid_input");
+    if (result!=ESP_OK) return error(req,"409 Conflict","display_busy_or_offline");
+    httpd_resp_set_status(req,"202 Accepted");
+    return json(req,display_master_status());
+}
+
 static esp_err_t handle_write(httpd_req_t *req, const char *route, const cJSON *body)
 {
     if (strcmp(route, "auth/setup") == 0) return authenticate(req, body, true);
@@ -717,7 +763,9 @@ static esp_err_t handle_write(httpd_req_t *req, const char *route, const cJSON *
     if (strcmp(route, "config") == 0) return save_config(req, body);
     if (strcmp(route, "display/command") == 0) return display_command(req, body);
     if (strcmp(route, "iot/rgb") == 0) return rgb_command(req,body);
+    if (strcmp(route, "iot/automation") == 0) return automation_command(req,body);
     if (strcmp(route, "iot/game") == 0) return game_command(req,body);
+    if (strcmp(route, "iot/config") == 0) return peripheral_config(req,body);
     if (dns_service_available()) {
         if (strcmp(route, "dns/upstreams") == 0) {
             uint32_t addresses[2];

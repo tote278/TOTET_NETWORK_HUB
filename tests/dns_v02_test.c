@@ -51,6 +51,24 @@ static void test_wire(void)
     extension[sizeof(query) + 7] = 0x80;
     assert(dns_request_parse(extension, sizeof(extension), &request));
     assert(!request.cacheable);
+
+    // A resolver may return glue and an OPT in the same additional section.
+    memcpy(response, answer, sizeof(answer));
+    response[11] = 2;
+    const uint8_t additional[] = {
+        0xc0,0x0c, 0,1, 0,1, 0,0,0,30, 0,4, 192,0,2,2,
+        0, 0,41, 4,208, 0,0,0,0, 0,0,
+    };
+    memcpy(response+sizeof(answer),additional,sizeof(additional));
+    const size_t mixed_size=sizeof(answer)+sizeof(additional);
+    assert(dns_response_check(response,mixed_size,&request,0x1234)==DNS_REPLY_COMPLETE);
+    assert(dns_response_cache_ttl(response,mixed_size)==30);
+    assert(dns_response_age(response,mixed_size,2));
+    assert(response[35]==28 && response[sizeof(answer)+9]==28);
+    const size_t opt_size=11;
+    memcpy(response+mixed_size,response+mixed_size-opt_size,opt_size);
+    response[11]=3;
+    assert(dns_response_check(response,mixed_size+opt_size,&request,0x1234)==DNS_REPLY_REJECT);
     for (size_t i = 0; i < sizeof(query); ++i) {
         assert(!dns_request_parse(query, i, &request));
     }

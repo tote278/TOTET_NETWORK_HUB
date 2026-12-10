@@ -3,6 +3,7 @@ param(
     [ValidateSet('Status','Apply','Router','Reset')][string] $Action = 'Status',
     [uint32] $InterfaceIndex,
     [switch] $RestoreIpv6Dns,
+    [ipaddress] $HubAddress,
     [string] $ReportPath
 )
 $ErrorActionPreference = 'Stop'
@@ -25,12 +26,24 @@ function Find-TotetHub {
 }
 
 if ($RestoreIpv6Dns -and $Action -ne 'Reset') { throw '-RestoreIpv6Dns requires Reset.' }
-$hub = if ($Action -eq 'Status' -or $Action -eq 'Apply') { Find-TotetHub }
+if ($HubAddress -and ($Action -ne 'Status' -or $HubAddress.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork)) {
+    throw '-HubAddress accepts an IPv4 address in Status mode only.'
+}
+$hub = if ($Action -eq 'Apply') { Find-TotetHub }
+elseif ($Action -eq 'Status') {
+    if ($HubAddress) { $HubAddress.ToString() }
+    else { try { Find-TotetHub } catch { $null } }
+}
 if (-not $InterfaceIndex) {
-    if (-not $hub) { throw 'Specify -InterfaceIndex for the selected adapter.' }
-    $route = Find-NetRoute -RemoteIPAddress $hub | Where-Object { $_.PSObject.Properties['NextHop'] } | Select-Object -First 1
-    if (-not $route -or $route.NextHop -ne '0.0.0.0') { throw 'Hub needs to be on the directly connected network.' }
-    $InterfaceIndex = $route.InterfaceIndex
+    if ($hub) {
+        $route = Find-NetRoute -RemoteIPAddress $hub | Where-Object { $_.PSObject.Properties['NextHop'] } | Select-Object -First 1
+        if (-not $route -or $route.NextHop -ne '0.0.0.0') { throw 'Hub needs to be on the directly connected network.' }
+        $InterfaceIndex = $route.InterfaceIndex
+    } elseif ($Action -eq 'Status') {
+        $adapterCandidate = Get-NetIPConfiguration | Where-Object { $_.IPv4DefaultGateway } | Select-Object -First 1
+        if (-not $adapterCandidate) { throw 'No interface has an IPv4 default gateway. Specify -InterfaceIndex.' }
+        $InterfaceIndex = $adapterCandidate.InterfaceIndex
+    } else { throw 'Specify -InterfaceIndex for the selected adapter.' }
 }
 $adapter = Get-NetIPConfiguration -InterfaceIndex $InterfaceIndex
 $ipv4Settings = Get-DnsClientServerAddress -InterfaceIndex $InterfaceIndex -AddressFamily IPv4
@@ -68,10 +81,21 @@ if ($Action -eq 'Apply') {
 
 $servers = @(Get-DnsClientServerAddress -InterfaceIndex $InterfaceIndex | ForEach-Object { $_.ServerAddresses })
 $defaultResolver = $null
-if ($hub) {
+if ($hub -or $Action -eq 'Status') {
     $line = & cmd.exe /d /c 'nslookup.exe -timeout=2 -retry=1 example.com 2>NUL' |
         Select-String '^Address:\s*([0-9a-f:.%]+)\s*$' | Select-Object -First 1
     if ($line) { $defaultResolver = $line.Matches[0].Groups[1].Value }
+}
+$health = if ($Action -eq 'Status') {
+    $gateway = $adapter.IPv4DefaultGateway.NextHop | Select-Object -First 1
+    function Test-Resolver([string] $server) {
+        if (-not $server) { return $null }
+        try {
+            return [bool](Resolve-DnsName www.google.com -Server $server -Type A -DnsOnly -NoHostsFile -QuickTimeout `
+                -ErrorAction Stop | Where-Object IPAddress)
+        } catch { return $false }
+    }
+    [ordered]@{ gateway = $gateway; gatewayAnswers = (Test-Resolver $gateway); hubAnswers = (Test-Resolver $hub) }
 }
 $diagnosis = [ordered]@{
     schema = 'totet-windows-dns-v1'
@@ -80,6 +104,7 @@ $diagnosis = [ordered]@{
     interfaceIndex = $InterfaceIndex
     configured = $servers
     defaultResolver = $defaultResolver
+    health = $health
 }
 $output = $diagnosis | ConvertTo-Json -Depth 3
 if ($ReportPath) { [IO.File]::WriteAllText($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportPath), $output + "`n", [Text.UTF8Encoding]::new($false)) }

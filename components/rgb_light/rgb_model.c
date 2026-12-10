@@ -3,7 +3,7 @@
 
 bool rgb_request_valid(const rgb_request_t *r)
 {
-    return r->mode<=RGB_RAINBOW && r->brightness<=100 &&
+    return r->mode<=RGB_MIRROR && r->brightness<=100 &&
         (r->mode==RGB_OFF || (r->seconds>=5 && r->seconds<=3600));
 }
 

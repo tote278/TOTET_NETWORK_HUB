@@ -132,6 +132,17 @@ const labels = {
   iot_disabled:["Đã tắt","Disabled"],iot_unverified:["Chưa xác minh","Unverified"],iot_ready:["Đang đo","Measuring"],iot_stale:["Mẫu đã cũ","Stale"],iot_error:["Lỗi đo","Measurement error"],
   iotTemp:["Nhiệt độ","Temperature"],iotHumidity:["Độ ẩm","Humidity"],iotStats:["Thấp / Cao / Trung bình trong phiên","Session low / high / average"],
   iotDirection:["Hướng","Direction"],iotNormalized:["Giá trị hiệu chuẩn","Normalized input"],iotUncalibrated:["Cần hiệu chuẩn trắng và đen","White and black calibration required"],
+  iotConfigure:["Cấu hình ngoại vi","Configure peripherals"],iotWiring:["Đã xác minh chân, mức điện áp và pull-up ngoài cho SW","Pins, voltage and the SW external pull-up are verified"],
+  iotOn:["Bật","Enable"],iotOff:["Tắt","Disable"],iotAxisConfirm:["Xác nhận hướng joystick","Confirm joystick directions"],iotSensitivity:["Độ nhạy (%)","Sensitivity (%)"],
+  iotInvert:["Đảo hướng","Invert"],iotWhite:["Lưu mẫu trắng","Capture white"],iotBlack:["Lưu mẫu đen","Capture black"],iotCycle:["Luân phiên","Cycle"],
+  rgbMirror:["Theo màu TCS3200","Mirror TCS3200 color"],
+  autoTrigger:["Điều kiện","Trigger"], autoTemp:["Nhiệt độ cao","High temperature"],
+  autoHumidity:["Độ ẩm cao","High humidity"], autoRed:["Nhận diện đỏ","Red object"],
+  autoNetwork:["MASTER mất Wi-Fi","MASTER Wi-Fi disconnected"], autoThreshold:["Ngưỡng (°C hoặc %)","Threshold (°C or %)"],
+  autoDisplay:["Màn hình LED","LED display"], autoKeep:["Giữ màn hình hiện tại","Keep current display"],
+  autoTempView:["Nhiệt độ","Temperature"], autoHumidityView:["Độ ẩm","Humidity"],
+  autoEnable:["Bật quy tắc","Enable rule"], autoDisable:["Tắt quy tắc","Disable rule"],
+  autoFires:["Số lần kích hoạt","Trigger count"], autoQueued:["Đã gửi lệnh","Command queued"],
   iotD0:["Giữa","Center"],iotD1:["Lên","Up"],iotD2:["Phải","Right"],iotD3:["Xuống","Down"],iotD4:["Trái","Left"],
   rgbWired:["Đã kiểm dây và điện trở HW-479","HW-479 wiring and resistors checked"],rgbColor:["Màu","Color"],rgbStatic:["Màu cố định","Static"],
   rgbBlink:["Nhấp nháy","Blink"],rgbBreathe:["Sáng tối dần","Breathing"],rgbRainbow:["Cầu vồng","Rainbow"],
@@ -209,6 +220,7 @@ let lastDnsIpChange = "";
 let displayState = null;
 let peripheralState = null;
 let peripheralRequest = null;
+let iotCommandPending = false;
 let gameRequest = null;
 let gameCommandPending = false;
 const environmentHistory = [];
@@ -798,6 +810,7 @@ function showPeripherals(data) {
     const hex = "#"+[col.r,col.g,col.b].map(v => v.toString(16).padStart(2,"0")).join("").toUpperCase();
     swatch.style.backgroundColor = hex;
     colRows.push(["HEX",hex]);
+    if (col.name) colRows.push([l("rgbColor"),col.name]);
   } else if (Number.isFinite(col?.clear_hz)) colRows.push(["RGB",l("iotUncalibrated")]);
   detail("iot-color-values",colRows);
 }
@@ -806,14 +819,18 @@ async function refreshPeripherals() {
   if (peripheralRequest) return peripheralRequest;
   const live = snapshot?.status.mode === "firmware";
   peripheralRequest = (async () => {
-    const [data,rgb] = live ? await Promise.all([api("iot/peripherals").catch(() => null),
-      api("iot/rgb").catch(() => null)]) : [null,null];
+    const [data,rgb,automation] = live ? await Promise.all([api("iot/peripherals").catch(() => null),
+      api("iot/rgb").catch(() => null), api("iot/automation").catch(() => null)]) : [null,null,null];
     if (page !== "peripherals") return;
     peripheralState=data;
     showPeripherals(data);
+    $("iot-config-controls").disabled=!data?.control || iotCommandPending;
     $("rgb-controls").disabled=!rgb?.available;
     $("rgb-status").textContent=l(!rgb?.available ? "not_implemented" : rgb.fault ? "iot_error" :
       rgb.active ? "rgbOperating" : "iot_disabled");
+    $("automation-controls").disabled=!automation?.available;
+    $("automation-status").textContent=automation?.available ?
+      automation.trigger ? `${l(["iot_disabled","autoTemp","autoHumidity","autoRed","autoNetwork"][automation.trigger])} · ${l("autoFires")} ${automation.fires}` : l("iot_disabled") : l("not_implemented");
   })();
   try { await peripheralRequest; } finally { peripheralRequest=null; }
 }
@@ -829,6 +846,7 @@ async function refreshGame() {
     $("game-status").textContent = l(game ? "gameState"+game.state : data?.supported ? "iotWaiting" :
       data?.online === false ? "iotOffline" : "iotUnavailable");
     $("game-controls").disabled = !game || !display?.online || !!display.pending || gameCommandPending;
+    for (const button of document.querySelectorAll("[data-game-new]")) button.hidden=!data?.control;
     $("game-controls").querySelector('[data-game="4"]').disabled = ![2,3].includes(game?.state);
     detail("game-values",game ? [[l("gameScore"),String(game.score)],[l("gameHigh"),`Trail ${game.trail_high} · Loop ${game.loop_high}`]] : []);
     drawDisplayCanvas("game-preview",game?.state && display?.render?.power ? display.render.columns : null);
@@ -1186,6 +1204,58 @@ function setup() {
     void sendRgb({wired:true,color,mode:Number(f.mode.value),brightness:Number(f.brightness.value),seconds:Number(f.seconds.value)});
   });
   $("rgb-off").addEventListener("click",() => void sendRgb({mode:0}));
+  const automationForm=$("automation-form");
+  automationForm.elements.trigger.addEventListener("change",() => {
+    const trigger=Number(automationForm.elements.trigger.value), threshold=automationForm.elements.threshold;
+    $("automation-threshold").hidden=trigger>2;
+    threshold.disabled=trigger>2;
+    threshold.max=trigger===1 ? 60 : 100;
+    if (trigger<=2) threshold.value=trigger===1 ? 30 : 75;
+  });
+  const saveRule=async values => {
+    try { await api("iot/automation",values); $("automation-status").textContent=l("autoQueued"); }
+    catch { $("automation-status").textContent=l("request_failed"); }
+  };
+  automationForm.addEventListener("submit",event => {
+    event.preventDefault();
+    const f=automationForm.elements, trigger=Number(f.trigger.value);
+    if (!f.wired.checked) { $("automation-status").textContent=l("rgbConfirm"); return; }
+    const color=f.color.value.slice(1).match(/.{2}/g).map(part=>parseInt(part,16));
+    void saveRule({trigger,wired:true,color,threshold:trigger<=2 ? Math.round(10*Number(f.threshold.value)) : 0,
+      brightness:Number(f.brightness.value),seconds:Number(f.seconds.value),view:Number(f.view.value)});
+  });
+  $("automation-off").addEventListener("click",() => void saveRule({trigger:0}));
+  async function sendIot(command) {
+    if (iotCommandPending) return;
+    const feedback=$("iot-config-message");
+    if (command[0]===1 && command[2] && !$("iot-wired").checked) {
+      feedback.textContent=l("iotWiring"); return;
+    }
+    iotCommandPending=true;
+    $("iot-config-controls").disabled=true;
+    try {
+      await api("iot/config",{command,wired:$("iot-wired").checked});
+      feedback.textContent="UART · pending ACK";
+      for (let i=0;i<10;++i) {
+        await new Promise(resolve=>setTimeout(resolve,150));
+        const status=await api("display/status");
+        if (!status.pending) { feedback.textContent=status.result; break; }
+      }
+    } catch { feedback.textContent=l("request_failed"); }
+    finally { iotCommandPending=false; await refreshPeripherals(); }
+  }
+  for (const button of document.querySelectorAll("[data-iot-enable]")) button.onclick=()=>
+    void sendIot([1,Number($("iot-driver").value),Number(button.dataset.iotEnable)]);
+  for (const button of document.querySelectorAll("[data-iot-command]")) button.onclick=()=>
+    void sendIot([Number(button.dataset.iotCommand)]);
+  $("iot-view-apply").onclick=()=>void sendIot([6,Number($("iot-view").value)]);
+  $("iot-axis").addEventListener("submit",event=>{
+    event.preventDefault();
+    const values=new FormData(event.currentTarget);
+    const split=n=>[n>>8,n&255];
+    const raw=["low","center","high","deadzone"].flatMap(key=>split(Number(values.get(key))));
+    void sendIot([2,Number(values.get("axis")),...raw,Number(values.get("sensitivity")),Number(values.has("invert"))]);
+  });
   for (const button of document.querySelectorAll("[data-game]")) button.addEventListener("click",async () => {
     if (gameCommandPending) return;
     gameCommandPending=true;
@@ -1193,7 +1263,7 @@ function setup() {
     const command=Number(button.dataset.game);
     const feedback=$("game-message");
     try {
-      await api("iot/game",{command:[command,command===2 || command===3 ? Number($("game-level").value) : 0]});
+      await api("iot/game",{command:[command,command===2 || command===3 || command>=5 ? Number($("game-level").value) : 0]});
       feedback.textContent="UART · pending ACK";
       for (let i=0;i<10;++i) {
         await new Promise(resolve => setTimeout(resolve,150));

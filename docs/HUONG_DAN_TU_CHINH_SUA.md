@@ -65,3 +65,11 @@ case DISPLAY_DOT:
 ```
 
 Với phím A, đổi `case 'A': value = DISPLAY_AUTO; break;` trong `display_key()` thành `case 'A': value = DISPLAY_DOT; break;`. Có thể gán trực tiếp A trong Studio sau khi mode mới xuất hiện. Test `renderEffect` ở tick 33 cho một điểm tại cột 1, dòng 3. Test `display_key(&settings,'A')` chọn mode một lần và lặp lại giữ revision. Handler `action()` phát `KEY_EVENT` cho lần nhấn đã debounce. Thêm kiểm tra vào [display_runtime_test.c](../tests/display_runtime_test.c) nếu thay đổi logic phím. [Giao thức UART](MASTER_SLAVE_PROTOCOL.md) · [API và cấu hình](API_REFERENCE.md).
+
+## V0.4 alpha.2
+
+- Chỉnh glyph 8 hàng trong `slave/src/display_font.cpp`. Bố cục giờ 32 cột, vị trí pixel và cuộn nằm trong `slave/src/display_model.cpp` ở `ScreenFrame::clockText`, `text` và `scrollText`. Chạy kiểm tra native để giữ đúng chiều hàng/cột.
+- Game nằm trong `slave/src/game_engine.cpp` và `slave/src/arcade_games.cpp`. `GameEngine::key` điều khiển menu và thao tác bằng keypad. `GameEngine::direction` nhận trục joystick. Hiệu chuẩn ADC, DHT11, PCNT và NVS ngoại vi ở `slave/src/peripherals.cpp` và `peripheral_model.cpp`.
+- Trong VS Code terminal chạy `pio run -d slave -e totet-display-esp32` cho AP hoặc `pio run -d slave -e totet-display-esp32-ble` cho GATT. Kiểm cục bộ bằng `powershell -ExecutionPolicy Bypass -File RUN_TESTS.ps1 -Native -Browser`.
+- Sửa lệnh offline trong `slave/src/local_command.cpp`, trang AP trong `local_control.cpp` và BLE trong `local_ble.cpp`. Sửa điều kiện Automation trong `components/rgb_light/automation_model.c`. UI dùng `web/index.html` và `web/js/dashboard.js`.
+- Nghiệm thu radio dùng điện thoại và giữ Wi-Fi Windows trên mạng gia đình. [Lệnh, profile và đo ngoại vi](PERIPHERAL_TEST_GUIDE.md) · [Báo cáo trên board](../reports/V040_ALPHA2.md)
