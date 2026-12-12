@@ -94,7 +94,9 @@ try {
   const el = (id) => "document.getElementById(" + JSON.stringify(id) + ")";
   const goto = async (route) => {
     await evaluate("location.hash = " + JSON.stringify(route));
-    await waitFor("!document.querySelector('[data-page=" + JSON.stringify(route) + "]').hidden", route);
+    if (["camera","vision","models","bench","dataset"].includes(route)) {
+      await waitFor("!document.getElementById('vision-panel').hidden && !document.querySelector('[data-studio=" + JSON.stringify(route) + "]').hidden",route);
+    } else await waitFor("!document.querySelector('[data-page=" + JSON.stringify(route) + "]').hidden", route);
   };
 
   await cdp("Runtime.enable");
@@ -142,6 +144,20 @@ try {
   assert.equal(await evaluate(el("rgb-controls") + ".disabled"),true);
   assert.equal(await evaluate(el("iot-color-swatch") + ".hidden"),true);
   assert.equal(await evaluate(el("environment-values") + ".textContent.includes('°C')"),false);
+  await goto("camera");
+  await waitFor(el("v-state")+".textContent.includes('SIMULATION MODE')","vision unavailable safely");
+  assert.equal(await evaluate(el("v-probe")+".matches(':disabled')"),true);
+  await screen("vision-camera",1440,900);
+  await goto("models");
+  await screen("vision-models",390,844,true);
+  assert.equal(await evaluate(el("v-list")+".children.length"),25);
+  await goto("vision");
+  await screen("vision-roi",390,844,true);
+  await goto("bench");
+  await goto("dataset");
+  await screen("vision-dataset",1440,900);
+  await goto("vision");
+  assert.equal(await evaluate(el("v-ai")+".matches(':disabled')"),true);
   await goto("games");
   await waitFor(el("game-status") + ".textContent.includes('V0.4')", "game controls wait for an actual board");
   assert.equal(await evaluate(el("game-controls")+".disabled"),true);

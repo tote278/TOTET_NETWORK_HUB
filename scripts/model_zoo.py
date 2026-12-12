@@ -94,7 +94,7 @@ def catalog(files):
         classes={"coco_detect":80,"coco_seg":80,"yolo26":80,"imagenet_cls":1000,
                  "hand_gesture_recognition":11,"human_face_recognition":None,"person_reid":None}.get(group,1)
         code=PROFILES.get(p.stem)
-        compat="EMBED_CANDIDATE" if code==3 else "RAM_CANDIDATE" if code else "BLOCKED_STORAGE" if p.stat().st_size+1022752>3145728 else "NO_ADAPTER"
+        compat="EMBED_CANDIDATE" if code==3 else "RAM_ONLY" if code==8 else "RAM_CANDIDATE" if code else "BLOCKED_STORAGE" if p.stat().st_size>730000 else "NO_ADAPTER"
         yield dict(id=p.stem,name=group,source=BASE+src,commit=REV,git_blob=blob,license="MIT (component; review upstream weights)",
             runtime="ESP-DL 3.3.16",input_shape=vi["dims"],input_format="NHWC",quantization="INT8",classes=classes,
             psram="16 MB reference board" if group=="yolo26" else None,

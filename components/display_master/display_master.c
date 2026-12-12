@@ -22,7 +22,7 @@ typedef struct {
     display_settings_t settings;
     uint8_t render[DISPLAY_RENDER_BYTES];
     uint64_t rendered_at;
-    uint64_t sampled_at;
+    uint64_t sampled_at,requested_at,uart_ms;
     iot_sample_t sample;
 } display_snapshot_t;
 
@@ -80,6 +80,9 @@ static void receive(const totet_uart_frame_t *f,display_replay_t *peer,uint64_t 
         iot_sample_t value;
         if (!iot_sample_decode(f->payload,f->length,&value)) return;
         portENTER_CRITICAL(&state_lock);
+        if (snapshot.requested_at && *seen>=snapshot.requested_at && *seen-snapshot.requested_at<1000)
+            snapshot.uart_ms=*seen-snapshot.requested_at;
+        snapshot.requested_at=0;
         if (snapshot.capabilities & IOT_CAPABILITY) { snapshot.sample=value; snapshot.sampled_at=*seen; }
         portEXIT_CRITICAL(&state_lock);
     } else if (f->type==TOTET_UART_KEY_EVENT && f->length==2 && f->payload[0]<16 && f->payload[1]<=1) {
@@ -151,6 +154,7 @@ static void transport(void *context)
             last_iot=now;
             portENTER_CRITICAL(&state_lock);
             const uint32_t caps=snapshot.capabilities;
+            snapshot.requested_at=now;
             portEXIT_CRITICAL(&state_lock);
             const uint8_t version=(caps & IOT_CONTROL_CAPABILITY) ? IOT_EXTENDED_VERSION : IOT_SAMPLE_VERSION;
             if (caps & IOT_CAPABILITY) send_data(boot,&sequence,TOTET_UART_IOT_REQUEST,&version,1);
@@ -327,6 +331,7 @@ cJSON *display_master_status(void)
     if (!s.online || !s.state_received) return json;
     cJSON_AddBoolToObject(json,"pending",s.pending);
     cJSON_AddNumberToObject(json,"capabilities",s.capabilities);
+    if(s.online && s.uart_ms && now_ms()-s.sampled_at<2400)cJSON_AddNumberToObject(json,"sample_rtt_ms",s.uart_ms);
     cJSON_AddNumberToObject(json,"revision",s.settings.revision);
     cJSON_AddNumberToObject(json,"mode",s.settings.mode);
     cJSON_AddNumberToObject(json,"brightness",s.settings.brightness);

@@ -47,6 +47,14 @@ class APITest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         return response.json["csrf"]
 
+    def test_vision_auth_and_no_simulated_camera(self):
+        for route in ("frame","result","status","usb"):
+            self.assertEqual(self.client.get(ROOT+"/vision/"+route).status_code,401)
+        csrf=self.start()
+        self.assertEqual(self.post("/vision/control",{"command":"start"}).status_code,403)
+        self.assertEqual(self.post("/vision/control",{"command":"start"},csrf).status_code,501)
+        self.assertEqual(self.client.get(ROOT+"/vision/frame").status_code,501)
+
     def test_session_csrf_and_persistence(self):
         self.assertTrue(self.client.get(ROOT + "/auth/session").json["setup_required"])
         self.assertEqual(self.client.get(ROOT + "/system/status").status_code, 401)

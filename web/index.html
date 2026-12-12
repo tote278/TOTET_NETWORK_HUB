@@ -56,6 +56,65 @@
         <p class="notice" id="wifi-error" role="status" data-l="wifiLost" hidden>Mất Wi-Fi. DNS tạm ngừng phục vụ.</p>
         <p class="feedback quick-feedback" id="quick-feedback" role="status"></p>
 
+        <section data-page="vision" id="vision-panel" class="panel page-panel" hidden>
+          <div class="inline-form"><strong id="v-state" role="status">Camera tắt</strong><span id="v-fps" class="muted"></span></div>
+          <p id="v-note" class="feedback" role="status"></p>
+          <div class="vision-grid">
+            <div id="v-monitor">
+              <canvas id="v-canvas" width="320" height="240" aria-label="Ảnh trên MASTER, kéo để chọn vùng ROI"></canvas>
+              <div class="inline-form"><label>Hiển thị <select id="v-layer"><option value="frame">Ảnh gốc</option><option value="result">Kết quả AI</option></select></label>
+              <button type="button" id="v-save" disabled>Chụp JPEG</button></div>
+              <p id="v-caption"></p><p id="v-color"></p><div id="v-detections"></div>
+            </div>
+            <div data-studio="camera">
+              <h3>Webcam USB · Full-Speed</h3>
+              <p>Chỉ kết nối sau khi đã kiểm tra vai trò Host, nguồn VBUS, giới hạn dòng và bảo vệ dòng ngược trên board.</p>
+              <fieldset class="settings-form v-live" disabled>
+                <label><input type="checkbox" id="v-check"> Đã xác minh điện và cổng OTG</label>
+                <button id="v-probe">Khởi tạo USB</button>
+                <label>MJPEG · tối đa 15 FPS<select id="v-mode"></select></label>
+                <div class="inline-form"><button id="v-start">Bật camera</button><button class="outline" id="v-stop">Dừng camera và AI</button></div>
+              </fieldset>
+              <p id="v-usb"></p><details><summary>Thông số USB và chế độ hình ảnh</summary><pre id="v-desc"></pre></details>
+            </div>
+            <div data-studio="vision">
+              <fieldset class="settings-form v-live" disabled>
+                <label>Bộ xử lý trên ESP32-S3<select id="v-model"></select></label>
+                <p>Kéo trên ảnh để chọn ROI hoặc nhập phần trăm. Color Lab lấy màu trung bình lần đầu làm mẫu và tìm vật trên toàn ảnh. Bấm áp dụng để chọn lại mẫu.</p>
+                <div class="v-roi"><label>X %<input type="number" id="v-x" min="0" max="100" value="40"></label><label>Y %<input type="number" id="v-y" min="0" max="100" value="40"></label><label>Rộng %<input type="number" id="v-w" min="10" max="100" value="20"></label><label>Cao %<input type="number" id="v-h" min="10" max="100" value="20"></label></div>
+                <div class="inline-form"><button id="v-all" class="outline">Toàn ảnh</button>
+                <label>Điểm / độ phủ % <input id="v-score" type="number" min="1" max="99" value="50"></label>
+                <label>IoU NMS % <input id="v-nms" type="number" min="1" max="99" value="45"></label></div>
+                <label>LED 32×8<select id="v-art"><option value="0">Thông báo</option><option value="1">Ngưỡng xám</option><option value="2">Dithering</option><option value="3">Viền</option><option value="4">Đảo sáng</option></select></label>
+                <div class="inline-form"><button id="v-ai">Áp dụng và chạy</button><button id="v-halt" class="outline">Dừng AI</button></div>
+                <details><summary>Automation · LED Matrix và cử chỉ</summary>
+                  <p>Chạy riêng trên MASTER. Bật lại sau khi đổi bộ xử lý. Khi chọn pixel art, chỉ gửi ảnh 32×8.</p>
+                  <label>Cử chỉ trong ROI<select id="v-gesture"></select></label>
+                  <label>Thao tác cử chỉ<select id="v-action"><option>Hiển thị tên</option><option>Menu</option><option>Trail</option><option>Paddle</option><option>Tạm dừng / tiếp tục</option><option>Thoát game</option><option>Sóng</option><option>Độ sáng 6</option></select></label>
+                  <label>Giữ (ms)<input type="number" id="v-dwell" value="900" min="500" max="10000"></label>
+                  <label>Chờ (ms)<input type="number" id="v-cooldown" value="5000" min="1000" max="60000"></label>
+                  <div class="inline-form"><button id="v-arm">Bật quy tắc</button><button id="v-disarm" class="outline">Tắt quy tắc</button></div>
+                </details>
+              </fieldset>
+            </div>
+            <div data-studio="models">
+              <h3>Kho model đã xác minh trên laptop</h3><p id="v-storage"></p>
+              <fieldset class="v-live settings-form" disabled><label>Chọn .espdl đúng tên và SHA-256 trong danh mục<input id="v-file" type="file" accept=".espdl"></label>
+              <div class="inline-form"><button id="v-load">Nạp vào PSRAM</button><button id="v-unload" class="outline">Giải phóng</button></div></fieldset>
+              <div id="v-list"></div>
+            </div>
+            <div data-studio="bench">
+              <h3>Số đo trực tiếp</h3><dl class="detail" id="v-stats"></dl>
+              <h3>Console chẩn đoán</h3><fieldset class="v-live inline-form" disabled><select id="v-diag"><option value="vision/status">Vision</option><option value="vision/usb">USB</option><option value="display/status">UART</option><option value="system/status">Hệ thống</option></select><button id="v-read">Đọc</button></fieldset>
+              <pre id="v-report"></pre>
+            </div>
+            <div data-studio="dataset"><h3>Xuất mẫu YOLO</h3>
+              <p>Chụp một khung gốc, kéo khung nhãn quanh vật. Tải JPEG và TXT cùng tên về laptop. Không ghi vào Flash.</p>
+              <fieldset class="v-live settings-form" disabled><label>ID lớp<input id="v-class" type="number" min="0" max="999" value="0"></label>
+              <div class="inline-form"><button id="v-freeze">Giữ ảnh</button><button id="v-image" disabled>JPEG</button><button id="v-label" disabled>TXT</button></div></fieldset>
+            </div>
+          </div>
+        </section>
         <div data-page="overview" id="overview">
           <section aria-label="DNS" class="metrics" id="metrics"></section>
           <div class="duo">
@@ -144,7 +203,7 @@
             <fieldset id="iot-config-controls" class="settings-form" disabled>
               <label><span data-l="iotWiring">Đã xác minh chân, mức điện áp và pull-up ngoài cho SW</span><input id="iot-wired" type="checkbox"></label>
               <div class="inline-form">
-                <label><span>Driver</span><select id="iot-driver"><option value="1">Joystick</option><option value="2">DHT11</option><option value="4">TCS3200</option><option value="8">Joystick SW</option></select></label>
+                <label><span>Driver</span><select id="iot-driver"><option value="1">Joystick</option><option value="2">DHT11</option><option value="8">Joystick SW</option></select></label>
                 <button type="button" data-iot-enable="1" data-l="iotOn">Bật</button><button type="button" data-iot-enable="0" data-l="iotOff">Tắt</button>
                 <button type="button" data-iot-command="5" data-l="iotAxisConfirm">Xác nhận hướng joystick</button>
               </div>
@@ -159,9 +218,9 @@
                 <button type="submit" data-l="save">Lưu</button>
               </form>
               <div class="inline-form">
-                <button type="button" data-iot-command="3" data-l="iotWhite">Lưu mẫu trắng</button>
-                <button type="button" data-iot-command="4" data-l="iotBlack">Lưu mẫu đen</button>
-                <label><span>LED Matrix</span><select id="iot-view"><option value="0" data-l="iotOff">Tắt</option><option value="1" data-l="iotTemp">Nhiệt độ</option><option value="2" data-l="iotHumidity">Độ ẩm</option><option value="3" data-l="rgbColor">Màu</option><option value="4" data-l="iotCycle">Luân phiên</option></select></label>
+                <button type="button" hidden data-iot-command="3" data-l="iotWhite">Lưu mẫu trắng</button>
+                <button type="button" hidden data-iot-command="4" data-l="iotBlack">Lưu mẫu đen</button>
+                <label><span>LED Matrix</span><select id="iot-view"><option value="0" data-l="iotOff">Tắt</option><option value="1" data-l="iotTemp">Nhiệt độ</option><option value="2" data-l="iotHumidity">Độ ẩm</option><option value="4" data-l="iotCycle">Luân phiên</option></select></label>
                 <button type="button" id="iot-view-apply" data-l="save">Lưu</button>
               </div>
             </fieldset>
@@ -185,17 +244,17 @@
               <div id="joystick-pad" class="joystick-pad" aria-hidden="true"><span></span></div>
               <dl id="joystick-values" class="detail"></dl>
             </section>
-            <section class="module-extra"><h3>Color Lab</h3>
+            <a href="#vision">Color Lab · USB Camera</a><section hidden><h3>Color Lab</h3>
               <div id="iot-color-swatch" class="color-swatch" hidden aria-hidden="true"></div>
               <dl id="iot-color-values" class="detail"></dl>
             </section>
-            <section class="module-extra"><h3>RGB Studio</h3>
+            <section hidden><h3>RGB Studio</h3>
               <p id="rgb-status" class="feedback" role="status"></p>
               <form id="rgb-form">
                 <fieldset id="rgb-controls" class="settings-form" disabled>
-                  <label><span data-l="rgbWired">Đã kiểm dây và điện trở HW-479</span><input name="wired" type="checkbox"></label>
+                  <label hidden><span data-l="rgbWired">Đã kiểm dây và điện trở HW-479</span><input name="wired" type="checkbox"></label>
                   <div class="inline-form">
-                    <label><span data-l="rgbColor">Màu</span><input name="color" type="color" value="#47c88b"></label>
+                    <label hidden><span data-l="rgbColor">Màu</span><input name="color" type="color" value="#47c88b"></label>
                     <label><span data-l="displayBrightness">Độ sáng</span><input name="brightness" type="number" min="0" max="100" value="20" required></label>
                     <label><span data-l="displayEffect">Hiệu ứng</span><select name="mode">
                       <option value="1" data-l="rgbStatic">Màu cố định</option><option value="2" data-l="rgbBlink">Nhấp nháy</option><option value="3" data-l="rgbBreathe">Sáng tối dần</option><option value="4" data-l="rgbRainbow">Cầu vồng</option><option value="5" data-l="rgbMirror">Theo màu TCS3200</option>
@@ -209,18 +268,18 @@
             <section class="module-extra"><h3>Automation Studio</h3>
               <p id="automation-status" class="feedback" role="status"></p>
               <form id="automation-form"><fieldset id="automation-controls" class="settings-form" disabled>
-                <label><span data-l="rgbWired">Đã kiểm dây và điện trở HW-479</span><input name="wired" type="checkbox"></label>
+                <label hidden><span data-l="rgbWired">Đã kiểm dây và điện trở HW-479</span><input name="wired" type="checkbox"></label>
                 <div class="inline-form">
                   <label><span data-l="autoTrigger">Điều kiện</span><select name="trigger">
                     <option value="1" data-l="autoTemp">Nhiệt độ cao</option><option value="2" data-l="autoHumidity">Độ ẩm cao</option>
-                    <option value="3" data-l="autoRed">Nhận diện đỏ</option><option value="4" data-l="autoNetwork">MASTER mất Wi-Fi</option>
+                    <option value="4" data-l="autoNetwork">MASTER mất Wi-Fi</option>
                   </select></label>
                   <label id="automation-threshold"><span data-l="autoThreshold">Ngưỡng (°C hoặc %)</span><input name="threshold" type="number" min="1" max="60" step="0.1" value="30" required></label>
-                  <label><span data-l="rgbColor">Màu</span><input name="color" type="color" value="#ff6419"></label>
-                  <label><span data-l="displayBrightness">Độ sáng</span><input name="brightness" type="number" min="1" max="25" value="12" required></label>
+                  <label hidden><span data-l="rgbColor">Màu</span><input name="color" type="color" value="#ff6419"></label>
+                  <label hidden><span data-l="displayBrightness">Độ sáng</span><input name="brightness" type="number" min="1" max="25" value="12" required></label>
                   <label><span data-l="rgbSeconds">Tự tắt (giây)</span><input name="seconds" type="number" min="5" max="60" value="15" required></label>
                   <label><span data-l="autoDisplay">Màn hình LED</span><select name="view">
-                    <option value="0" data-l="autoKeep">Giữ màn hình hiện tại</option><option value="1" data-l="autoTempView">Nhiệt độ</option><option value="2" data-l="autoHumidityView">Độ ẩm</option><option value="3" data-l="rgbColor">Màu</option>
+                    <option value="0" data-l="autoKeep">Giữ màn hình hiện tại</option><option value="1" data-l="autoTempView">Nhiệt độ</option><option value="2" data-l="autoHumidityView">Độ ẩm</option>
                   </select></label>
                 </div>
                 <div class="inline-form"><button type="submit" data-l="autoEnable">Bật quy tắc</button><button id="automation-off" type="button" data-l="autoDisable">Tắt quy tắc</button></div>

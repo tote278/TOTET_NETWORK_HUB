@@ -1,4 +1,5 @@
 #include "web_server.h"
+#include "vision.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -504,6 +505,10 @@ static bool known_unavailable(const char *route, bool post)
 
 static esp_err_t handle_read(httpd_req_t *req, const char *route)
 {
+    if (!strcmp(route,"vision/status")) return json(req,vision_status(false));
+    if (!strcmp(route,"vision/usb")) return json(req,vision_status(true));
+    if (!strcmp(route,"vision/frame")) return vision_frame(req,false);
+    if (!strcmp(route,"vision/result")) return vision_frame(req,true);
     if (strcmp(route, "display/status") == 0) return json(req, display_master_status());
     if (strcmp(route, "iot/peripherals") == 0) return json(req, display_master_iot());
     if (strcmp(route, "iot/rgb") == 0) return json(req, rgb_light_status());
@@ -714,7 +719,7 @@ static esp_err_t automation_command(httpd_req_t *req,const cJSON *body)
         return error(req,"400 Bad Request","invalid_input");
     rule.trigger=trigger;
     if (trigger!=AUTO_OFF) {
-        if (!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(body,"wired")) ||
+        if (trigger==AUTO_COLOR_RED ||
             !display_number(cJSON_GetObjectItemCaseSensitive(body,"threshold"),1000,&threshold) ||
             !display_number(cJSON_GetObjectItemCaseSensitive(body,"view"),IOT_VIEW_CYCLE,&view) ||
             !display_number(cJSON_GetObjectItemCaseSensitive(body,"brightness"),25,&brightness) ||
@@ -741,6 +746,9 @@ static esp_err_t peripheral_config(httpd_req_t *req,const cJSON *body)
     const int size=cJSON_GetArraySize(command);
     if (size<1 || size>(int)sizeof(data) || !display_bytes(command,data,size))
         return error(req,"400 Bad Request","invalid_input");
+    if (data[0]>=IOT_CONFIG_VISION || (data[0]==IOT_CONFIG_ENABLE && size>1 && data[1]==IOT_COLOR) ||
+        data[0]==IOT_CONFIG_COLOR_WHITE || data[0]==IOT_CONFIG_COLOR_BLACK)
+        return error(req,"400 Bad Request","removed_module");
     if ((data[0]==IOT_CONFIG_ENABLE && size==3 && data[2] &&
          !cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(body,"wired"))))
         return error(req,"400 Bad Request","invalid_input");
@@ -753,6 +761,7 @@ static esp_err_t peripheral_config(httpd_req_t *req,const cJSON *body)
 
 static esp_err_t handle_write(httpd_req_t *req, const char *route, const cJSON *body)
 {
+    if (!strcmp(route,"vision/control")) return vision_command(body)?ok(req):error(req,"409 Conflict","vision_rejected");
     if (strcmp(route, "auth/setup") == 0) return authenticate(req, body, true);
     if (strcmp(route, "auth/login") == 0) return authenticate(req, body, false);
     if (strcmp(route, "auth/logout") == 0) {
@@ -883,6 +892,7 @@ static esp_err_t api(httpd_req_t *req)
                         !security_csrf_matches(csrf))) {
         return error(req, "403 Forbidden", "csrf_rejected");
     }
+    if (!strcmp(route,"vision/chunk")) return vision_chunk(req)?ok(req):error(req,"400 Bad Request","model_rejected");
     if (strcmp(route, "dns/blocklist/update") == 0) return import_rules(req);
     if (strcmp(route, "dns/blocklist/compact") == 0) return import_compact(req);
     return parse_and_write(req, route);
@@ -907,6 +917,7 @@ static esp_err_t asset(httpd_req_t *req)
 
 esp_err_t web_start(void)
 {
+    vision_init();
     auth_jobs = xQueueCreate(1, sizeof(auth_job_t *));
     TaskHandle_t auth_task;
     if (!auth_jobs || xTaskCreate(auth_worker, "hub_auth", 6144, NULL, tskIDLE_PRIORITY + 1, &auth_task) != pdPASS) {

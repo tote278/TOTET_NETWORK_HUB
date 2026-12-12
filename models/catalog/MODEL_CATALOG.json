@@ -379,7 +379,7 @@
     "reference_s3": [
       "|  mobilenetv2_0_5_s8_v1_s3 |  128 * 128 * 3 | 4.2 | 69.2 | 0.5 |"
     ],
-    "compatibility": "RAM_CANDIDATE",
+    "compatibility": "RAM_ONLY",
     "adapter": 8,
     "local": "models/espdl/hand_gesture_recognition/mobilenetv2_0_5_128_128_gesture.espdl",
     "bytes": 787296,
@@ -603,7 +603,7 @@
       "|  mfn_s8_v1_s3 |  112 * 112 * 3 | 3.9 | 252.1 | 0.1 |",
       "|  mbf_s8_v1_s3 |  112 * 112 * 3 | 3.9 | 464.7 | 0.1 |"
     ],
-    "compatibility": "NO_ADAPTER",
+    "compatibility": "BLOCKED_STORAGE",
     "adapter": null,
     "local": "models/espdl/human_face_recognition/human_face_feat_mfn_s8_v1.espdl",
     "bytes": 1295168,

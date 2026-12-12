@@ -69,3 +69,5 @@ g++ -std=c++11 -Wall -Wextra -Werror -Islave/src -O1 -g -fsanitize=address,undef
 gcc "${options[@]}" -Icomponents/rgb_light/include -O1 -g -fsanitize=address,undefined -no-pie \
     tests/automation_model_test.c components/rgb_light/automation_model.c -o "$binary"
 "$binary"
+gcc "${options[@]}" -Icomponents/vision -O1 -g -fsanitize=address,undefined -no-pie tests/vision_test.c components/vision/cv.c -o "$binary"
+"$binary"

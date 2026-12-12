@@ -2,6 +2,9 @@ const $ = (id) => document.getElementById(id);
 const svgns = "http://www.w3.org/2000/svg";
 
 const labels = {
+  edge:["Edge AI & Vision","Edge AI & Vision"], camera:["Camera Studio","Camera Studio"],
+  vision:["AI Vision · Color Lab","AI Vision · Color Lab"],models:["Kho model","Model Manager"],
+  bench:["Đo hiệu năng","AI Benchmark"],dataset:["Dataset Studio","Dataset Studio"],
   degraded: ["Đang dùng dự phòng", "Using fallback"], loop: ["Phát hiện vòng lặp DNS", "DNS loop detected"],
   cacheOnly: ["Có thể trả từ cache", "Cached responses available"],
   upstreamConfig: ["Cấu hình upstream DNS", "DNS upstream settings"], upstreamSource: ["Nguồn", "Source"],
@@ -204,6 +207,7 @@ const glyphs = {
 const groups = [
   ["operations", [["overview", "grid"], ["dns", "shield"], ["dns-setup", "settings"], ["queries", "list"], ["blocks", "layers"]]],
   ["network", [["devices", "device"], ["wifi", "wifi"], ["wol", "bolt"], ["monitor", "pulse"], ["iot", "chip"], ["robot", "robot"], ["display", "grid"], ["peripherals", "chip"], ["games", "grid"]]],
+  ["edge", [["camera","device"],["vision","grid"],["models","layers"],["bench","gauge"],["dataset","disk"]]],
   ["system", [["logs", "list"], ["storage", "disk"], ["security", "lock"], ["settings", "settings"], ["ota", "upload"], ["about", "info"], ["sim", "flask"]]],
 ];
 const moduleFor = {dns:"dns", queries:"dns", blocks:"dns", devices:"network_devices",
@@ -293,6 +297,7 @@ async function api(path, payload, contentType = "application/json") {
   return data;
 }
 function showAuth() {
+  endVision();
   $("console").hidden = true;
   $("auth").hidden = false;
   $("nav").replaceChildren();
@@ -938,6 +943,7 @@ function closeNav() {
 }
 async function navigate() {
   if (!session?.authenticated) return;
+  endVision();
   page = location.hash.slice(1);
   if (!routes.has(page) || (page === "sim" && session.mode !== "simulation")) page = "overview";
   const visited = page;
@@ -947,7 +953,7 @@ async function navigate() {
   $("page-context").textContent = snapshot?.status.hostname ?? "TOTET Hub";
   $("page-subtitle").textContent = page === "overview" ? l("overviewNote") : "";
   const sections = [...document.querySelectorAll("[data-page]")];
-  const target = sections.find((section) => section.dataset.page === page);
+  const target = sections.find((section) => section.dataset.page === (vPages.includes(page)?"vision":page));
   const unsupported = !target || (snapshot && snapshot.status.modules[moduleFor[page]] === "not_implemented");
   sections.forEach((section) => { section.hidden = section !== target || unsupported; });
   $("unavailable").hidden = !unsupported;
@@ -956,6 +962,7 @@ async function navigate() {
   if (unsupported || !snapshot) return;
   const {status, dns, devices} = snapshot;
   try {
+    if(vPages.includes(visited)){ startVision(); return; }
     switch (visited) {
       case "dns-setup":
         if (status.mode === "firmware" && dns) {
@@ -1219,9 +1226,9 @@ function setup() {
   automationForm.addEventListener("submit",event => {
     event.preventDefault();
     const f=automationForm.elements, trigger=Number(f.trigger.value);
-    if (!f.wired.checked) { $("automation-status").textContent=l("rgbConfirm"); return; }
+
     const color=f.color.value.slice(1).match(/.{2}/g).map(part=>parseInt(part,16));
-    void saveRule({trigger,wired:true,color,threshold:trigger<=2 ? Math.round(10*Number(f.threshold.value)) : 0,
+    void saveRule({trigger,wired:false,color,threshold:trigger<=2 ? Math.round(10*Number(f.threshold.value)) : 0,
       brightness:Number(f.brightness.value),seconds:Number(f.seconds.value),view:Number(f.view.value)});
   });
   $("automation-off").addEventListener("click",() => void saveRule({trigger:0}));
@@ -1487,4 +1494,195 @@ function setup() {
   }));
   void bootstrap();
 }
+const vPages = ["camera","vision","models","bench","dataset"];
+const vNames = ["Tắt","Chuyển động","Color Lab","Khuôn mặt","Người","Mèo","Chó","Bàn tay","Cử chỉ","Vị trí QR","Khối sáng · hình dạng"];
+const vId = name => $("v-"+name);
+const vNum = name => Number(vId(name).value);
+const vCmd = (command,data={}) => api("vision/control",{command,...data});
+let vGeneration=0,vTimer,vBitmap,vPhoto,vPhotoId,vFrozen=false,vDrag,vDevice="",vLast;
+const vCatalog=[["espdet_pico_224_224_cat", 498576, "1×224×224×3", 5, "RAM_CANDIDATE", "120.3"], ["espdet_pico_416_416_cat", 498560, "1×416×416×3", null, "NO_ADAPTER", null], ["coco_detect_yolo11n_320_s8_v1", 2858512, "1×320×320×3", null, "BLOCKED_STORAGE", null], ["coco_detect_yolo11n_s8_v1", 2855792, "1×640×640×3", null, "BLOCKED_STORAGE", null], ["coco_pose_yolo11n_pose_s8_v1", 3117600, "1×640×640×3", null, "BLOCKED_STORAGE", null], ["coco_pose_yolo11n_pose_s8_v2", 3117728, "1×640×640×3", null, "BLOCKED_STORAGE", null], ["coco_seg_yolo11n_seg_s8_v1", 3131808, "1×640×640×3", null, "BLOCKED_STORAGE", null], ["espdet_pico_224_224_dog", 500064, "1×224×224×3", 6, "RAM_CANDIDATE", "121.0"], ["espdet_pico_416_416_dog", 500000, "1×416×416×3", null, "NO_ADAPTER", null], ["espdet_pico_224_224_hand", 497184, "1×224×224×3", 7, "RAM_CANDIDATE", "120.1"], ["mobilenetv2_0_5_128_128_gesture", 787296, "1×128×128×3", 8, "RAM_ONLY", "69.2"], ["espdet_pico_224_224_face", 480384, "1×224×224×3", 3, "EMBED_CANDIDATE", "129.4"], ["espdet_pico_416_416_face", 499312, "1×416×416×3", null, "NO_ADAPTER", null], ["human_face_detect_mnp_s8_v1", 129968, "1×48×48×3", null, "NO_ADAPTER", null], ["human_face_detect_msr_s8_v1", 61168, "1×120×160×3", null, "NO_ADAPTER", null], ["human_face_feat_mbf_s8_v1", 3522784, "1×112×112×3", null, "BLOCKED_STORAGE", null], ["human_face_feat_mfn_s8_v1", 1295168, "1×112×112×3", null, "BLOCKED_STORAGE", null], ["imagenet_cls_mobilenetv2_s8_v1", 3612288, "1×224×224×3", null, "BLOCKED_STORAGE", null], ["pedestrian_detect_pico_s8_v1", 435328, "1×224×224×3", 4, "RAM_CANDIDATE", "113.3"], ["person_reid_feat_osn_s8_v1", 371152, "1×192×96×3", null, "NO_ADAPTER", null], ["yolo26n_512_s8_s3", 3073040, "1×512×512×3", null, "BLOCKED_STORAGE", null], ["yolo26n_640_s8_s3", 3072208, "1×640×640×3", null, "BLOCKED_STORAGE", null], ["person_detection", 300568, "1×96×96×1", null, "HOST_ONLY", null], ["hello_world", 2488, "1×1", null, "HOST_ONLY", null], ["micro_speech", 18800, "1×1960", null, "HOST_ONLY", null]];
+
+function clearPreview(){
+  vBitmap?.close();vBitmap=null;vPhoto=null;vFrozen=false;vLast=null;
+  vId("canvas").getContext("2d").clearRect(0,0,320,240);
+  for(const key of ["label","image","save"])vId(key).disabled=true;
+  for(const key of ["color","detections","caption","report"])vId(key).textContent="";
+  vId("freeze").textContent="Giữ ảnh";
+}
+function endVision(){
+  vGeneration++;clearTimeout(vTimer);clearPreview();
+}
+function vRoi(){
+  return Object.fromEntries(["x","y","w","h"].map(k=>[k,vNum(k)]));
+}
+function drawPreview(){
+  if(!vBitmap)return;
+  const c=vId("canvas"),g=c.getContext("2d");
+  c.width=vBitmap.width;c.height=vBitmap.height;
+  g.drawImage(vBitmap,0,0);
+  const {x,y,w,h}=vRoi();
+  if(["vision","dataset"].includes(page)){
+    g.strokeStyle="#ffcd55";g.setLineDash([3,2]);g.strokeRect(x*c.width/100,y*c.height/100,w*c.width/100,h*c.height/100);
+    g.setLineDash([]);
+  }
+  for(const d of vLast??[]){
+    const [a,b,z,t]=d.box;
+    g.strokeStyle="#50ffb2";g.strokeRect(a,b,z-a+1,t-b+1);
+    const label=d.label+(d.label==="QR"?"":" "+Math.round(d.score*100)+"%");
+    g.fillStyle="#031f19";g.fillRect(a,Math.max(0,b-12),g.measureText(label).width+4,12);
+    g.fillStyle="#fff";g.fillText(label,a+2,Math.max(10,b-2));
+  }
+}
+function renderUsb(s){
+  vDevice=String(s.connected)+"-"+s.vid+"-"+s.pid;
+  const select=vId("mode"),old=select.value,options=new Map();
+  vId("usb").textContent=s.connected?[s.manufacturer,s.product,"VID/PID "+[s.vid,s.pid].map(n=>n.toString(16).padStart(4,"0")).join("/"),
+    "UVC 0x"+s.uvc.toString(16),s.mbps+" Mbit/s",s.declared_ma+" mA khai báo"].join(" · "):"Chưa thấy webcam";
+  vId("desc").textContent=s.modes.map(m=>{
+    const times=new Set(m.intervals.filter(Boolean));
+    if(m.max){
+      times.add(m.min);times.add(m.max);
+      for(const t of [2000000,1000000])if(t>=m.min&&t<=m.max&&(!m.step||(t-m.min)%m.step===0))times.add(t);
+    }
+    if(m.format==="MJPEG"&&((m.w===160&&m.h===120)||(m.w===320&&m.h===240)))
+      for(const t of times)if(t>=666666&&t<=1e7)options.set([m.w,m.h,t].join(","),[m.w,m.h,t]);
+    return m.format+" "+m.w+"×"+m.h+" · "+[...times].map(t=>(1e7/t).toFixed(1)).join(", ")+" FPS";
+  }).join("\n");
+  select.replaceChildren();
+  for(const [k,[w,h,t]] of [...options].sort((a,b)=>a[1][0]-b[1][0]||b[1][2]-a[1][2]))
+    select.add(new Option(w+"×"+h+" · "+(1e7/t).toFixed(1)+" FPS",k));
+  if(options.has(old))select.value=old;
+  vId("start").disabled=!options.size||!!s.wanted;
+  if(s.connected&&!options.size)vDevice="";
+}
+function renderVision(s){
+  vId("state").textContent=({off:"Chưa bật USB",waiting_usb:"Đang chờ webcam",connected:"Đã nhận camera",offline:"Mất kết nối camera",stream:"Đang thu ảnh",stopped:"Đã dừng",retry_limit:"Đã dừng sau 3 lần lỗi",ai_reserve:"Dừng AI để giữ RAM",decode_failed:"Không giải mã được ảnh",open_failed:"Không mở được MJPEG",reserve:"Thiếu bộ nhớ dự phòng"}[s.state]??s.state)+" · "+vNames[s.selected]+(s.rule?" · LED bật":"");
+  vId("fps").textContent=s.fps.toFixed(1)+" FPS · AI "+s.ai_fps.toFixed(1)+" FPS · #"+s.seq+" · bỏ "+s.drops;
+  vId("color").textContent=s.rgb?"ROI · RGB "+s.rgb.join(" / ")+" · HSV "+s.hsv.join(" / ")+" · "+s.hex+" · Track "+(s.track||"—"):"";
+  vId("detections").textContent=s.boxes.map(d=>d.label+(d.label==="QR"?"":" "+Math.round(100*d.score)+"%")).join(" · ");
+  vId("storage").textContent="Flash · ESPDet Pico Face 224. PSRAM · "+(s.ram_model?vNames[s.ram_model]:"trống")+
+    ". Đang chọn · "+vNames[s.selected]+(s.loaded?" (đã load)":"");
+  vId("start").disabled=!!s.wanted||!vId("mode").value;
+  vId("load").disabled=!!(s.loaded||s.busy||s.selected);
+  vId("ai").disabled=!s.running;
+  for(const opt of vId("model").options) opt.disabled=Number(opt.value)>3&&Number(opt.value)<=8&&Number(opt.value)!==s.ram_model;
+  const st=snapshot.status;
+  detail("v-stats",[["Heap nội / khối lớn nhất",s.internal+" / "+s.largest+" B"],["PSRAM rảnh",s.psram+" B"],
+    ["Flash app",st.flash_app_bytes+" B"],["Lỗi USB / thử lại",s.usb_errors+" / "+s.retries],
+    ["Giải mã + tiền xử lý",s.result_seq?s.pre_us+" µs":"—"],["Inference",s.result_seq?s.run_us+" µs":"—"],
+    ["Hậu xử lý",s.result_seq?s.post_us+" µs":"—"],["Từ lúc nhận frame",s.result_seq?s.total_us+" µs":"—"],
+    ["DNS",snapshot.dns?.latency_ms==null?"—":snapshot.dns.latency_ms+" ms"],["UART RTT",s.rtt==null?"—":s.rtt+" ms"],["Tác vụ AI bận",s.busy_pct.toFixed(1)+"%"],["Reset",st.reset_reason],["Lệnh LED vào hàng đợi",s.fires]]);
+}
+async function watchVision(gen){
+  if(gen!==vGeneration||!session?.authenticated)return;
+  try{
+    if(document.visibilityState==="visible"){
+      const s=await api("vision/status");
+      if(s.state==="disabled"){
+        vId("state").textContent="Profile này chưa bật Vision";
+        for(const e of document.querySelectorAll(".v-live"))e.disabled=true;
+        return;
+      }
+      if(page==="bench")s.rtt=(await api("display/status")).sample_rtt_ms;
+      if(gen!==vGeneration)return;
+      renderVision(s);
+      if(page==="camera"&&vDevice!==String(s.connected)+"-"+s.vid+"-"+s.pid){
+        const usb=await api("vision/usb");if(gen!==vGeneration)return;renderUsb(usb);
+      }
+      if((!s.running||(!s.result_seq&&vId("layer").value==="result"&&page!=="dataset"))&&!vFrozen)clearPreview();
+      const layer=page==="dataset"?"frame":vId("layer").value;
+      if(!vFrozen&&s.running&&["vision","camera","dataset"].includes(page)&&(layer==="frame"?s.bytes:s.result_seq)){
+        const res=await fetch("/api/v1/vision/"+layer,{cache:"no-store"});
+        if(!res.ok)throw Error("Chưa có ảnh");
+        const blob=await res.blob(),bitmap=await createImageBitmap(blob);
+        if(gen!==vGeneration||vFrozen){bitmap.close();return;}
+        const seq=Number(res.headers.get("X-Frame-Id"));
+        vBitmap?.close();vBitmap=bitmap;vPhoto=blob;vPhotoId="totet-"+Date.now()+"-"+seq;
+        vLast=layer==="result"&&s.result_seq===seq?s.boxes:[];
+        drawPreview();vId("save").disabled=false;vId("caption").textContent="MASTER · #"+seq+" · "+blob.size+" B";
+      }
+    }
+  }catch{
+    if(gen===vGeneration){vId("state").textContent="Mất kết nối hoặc chưa có ảnh";if(!vFrozen)clearPreview();}
+  }
+  if(gen===vGeneration)vTimer=setTimeout(()=>watchVision(gen),page==="bench"||page==="models"?1600:500);
+}
+function startVision(){
+  const live=snapshot.status.mode==="firmware";
+  for(const e of document.querySelectorAll("[data-studio]"))e.hidden=e.dataset.studio!==page;
+  for(const e of document.querySelectorAll(".v-live"))e.disabled=!live;
+  vId("monitor").hidden=["models","bench"].includes(page);
+  vId("layer").disabled=page==="dataset";
+  vId("note").textContent="";
+  vId("state").textContent=live?"Đang đọc MASTER":"SIMULATION MODE · Không có camera thật";
+  vDevice="";if(live)void watchVision(vGeneration);
+}
+function setupVision(){
+  for(const [i,label] of vNames.entries())if(i)vId("model").add(new Option(label,i));
+  vId("model").value="2";
+  for(const gesture of ["one","two","three","four","five","like","ok","call","dislike"])vId("gesture").add(new Option(gesture));
+  for(const [name,size,shape,id,reason,reference] of vCatalog){
+    const row=node("article"),state=id===3?"Có trong app":id?"Nạp PSRAM · chờ thử board":({BLOCKED_STORAGE:"Vượt ngân sách nhúng app",NO_ADAPTER:"Chưa có bộ xử lý",HOST_ONLY:"Chưa tích hợp TFLite Micro"}[reason]??reason);
+    row.append(node("strong",name),node("span",size+" B · "+shape+" · "+state+(reference?" · Tham khảo S3 "+reference+" ms":"")),node("small","Đã kiểm file trên laptop · RAM thực tế chưa đo"));
+    vId("list").append(row);
+  }
+  const bind=(key,fn)=>{vId(key).onclick=async()=>{
+    try{vId(key).disabled=true;vId("note").textContent="";await fn();}
+    catch(e){vId("note").textContent=e.message==="vision_rejected"?"Lệnh bị từ chối. Kiểm tra trạng thái camera, model và ROI.":e.message;}
+    finally{vId(key).disabled=false;}
+  }};
+  bind("probe",()=>vCmd("probe",{vbus_checked:vId("check").checked}));
+  bind("start",()=>{const [width,height,interval]=vId("mode").value.split(",").map(Number);return vCmd("start",{width,height,interval});});
+  bind("stop",()=>vCmd("stop"));
+  bind("ai",async()=>{await vCmd("ai",{type:vNum("model"),...vRoi(),score:vNum("score"),nms:vNum("nms"),art:vNum("art")});vId("layer").value="result";});
+  bind("halt",async()=>{await vCmd("ai_stop");vId("layer").value="frame";clearPreview();});
+  bind("arm",()=>vCmd("rule",{enable:true,gesture:vId("gesture").selectedIndex,action:vId("action").selectedIndex,dwell:vNum("dwell"),cooldown:vNum("cooldown")}));
+  bind("disarm",()=>vCmd("rule",{enable:false}));
+  bind("read",async()=>{const path=vId("diag").value;
+    if(["system/status","vision/status","vision/usb","display/status"].includes(path))
+      vId("report").textContent=JSON.stringify(await api(path),null,2);});
+  bind("unload",()=>vCmd("unload"));
+  bind("load",async()=>{
+    const file=vId("file").files[0],entry=vCatalog.find(([name,size,,id])=>id>3&&file?.name===name+".espdl"&&size===file.size);
+    if(!entry)throw Error("Cần đúng tệp .espdl có hỗ trợ PSRAM.");
+    await vCmd("upload",{type:entry[3]});
+    for(let pos=0;pos<file.size;pos+=8192){
+      await api("vision/chunk",file.slice(pos,pos+8192),"application/octet-stream");
+      vId("note").textContent=Math.min(100,Math.round((pos+8192)*100/file.size))+"%";
+    }
+    vId("note").textContent="MASTER đã xác minh SHA-256. Chọn model tại AI Vision.";
+    vId("model").value=String(entry[3]);
+  });
+  function download(blob,ext){
+    if(!vPhoto)return;
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=vPhotoId+ext;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  }
+  for(const k of ["save","image"])bind(k,()=>download(vPhoto,".jpg"));
+  bind("freeze",()=>{
+    if(!vPhoto)return;
+    vFrozen=!vFrozen;vId("freeze").textContent=vFrozen?"Tiếp tục":"Giữ ảnh";
+    vId("label").disabled=vId("image").disabled=!vFrozen;
+  });
+  bind("label",()=>{
+    const {x,y,w,h}=vRoi();
+    if(!vFrozen||!vId("class").checkValidity()||!vId("class").value||w<1||h<1||x+w>100||y+h>100)throw Error("Kiểm tra khung và lớp.");
+    const line=[vNum("class"),(x+w/2)/100,(y+h/2)/100,w/100,h/100].join(" ")+"\n";
+    download(new Blob([line],{type:"text/plain"}),".txt");
+  });
+  const setRoi=(...values)=>{["x","y","w","h"].forEach((k,i)=>vId(k).value=values[i]);drawPreview();};
+  bind("all",()=>setRoi(0,0,100,100));
+  for(const k of ["x","y","w","h"])vId(k).oninput=drawPreview;
+  const c=vId("canvas");
+  function point(e){const r=c.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height].map(n=>Math.min(100,Math.max(0,Math.round(n*100))));}
+  c.onpointerdown=e=>{vDrag=point(e);c.setPointerCapture(e.pointerId);};
+  c.onpointermove=e=>{
+    if(!vDrag)return;
+    const [x,y]=point(e),[a,b]=vDrag;
+    setRoi(Math.min(x,a),Math.min(y,b),Math.abs(x-a),Math.abs(y-b));
+  };
+  c.onpointerup=c.onpointercancel=()=>vDrag=null;
+}
+
+setupVision();
 setup();
