@@ -19,3 +19,9 @@ __pycache__/
 .env.*
 *.pem
 *.key
+
+/models/pretrained/
+/models/espdl/
+/models/custom/
+/models/tflite/
+/models/benchmarks/
