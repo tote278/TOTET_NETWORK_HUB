@@ -52,6 +52,9 @@ uint32_t gameInputAt;
 uint8_t peripheralView;
 uint32_t peripheralViewAt;
 uint8_t temporaryView;
+constexpr uint8_t VisionView=255;
+bool visionPixels;
+char visionData[33];
 uint32_t temporaryViewAt, temporaryViewMs;
 totet_uart_reader_t reader={};
 display_replay_t peer={};
@@ -180,7 +183,15 @@ void receive(const totet_uart_frame_t &f,uint32_t now)
     case TOTET_UART_IOT_CONFIG:
         lastCommand=f.sequence;
         commandOk=iot_config_valid(f.payload,f.length);
-        if (commandOk && f.payload[0]==IOT_CONFIG_VIEW && f.length==3) {
+        if (commandOk && f.payload[0]==IOT_CONFIG_VISION) {
+            commandOk=!game.active() && !diagnostic && stored.settings.power && (!temporaryView || temporaryView==VisionView);
+            if (commandOk) {
+                temporaryView=VisionView; temporaryViewAt=now; temporaryViewMs=1000u*f.payload[2];
+                visionPixels=f.payload[1];
+                memcpy(visionData,f.payload+3,f.length-3);
+                visionData[f.length-3]=0;
+            }
+        } else if (commandOk && f.payload[0]==IOT_CONFIG_VIEW && f.length==3) {
             commandOk=!game.active() && !diagnostic && stored.settings.power;
             if (commandOk) {
                 temporaryView=f.payload[1]; temporaryViewAt=now; temporaryViewMs=f.payload[2]*1000u;
@@ -327,7 +338,7 @@ void renderPeripheral(ScreenFrame &frame,uint32_t now,uint64_t ms)
     uint8_t selected=temporaryView ? temporaryView : peripheralView;
     const uint32_t elapsed=now-(temporaryView ? temporaryViewAt : peripheralViewAt);
     if (selected==IOT_VIEW_CYCLE) {
-        const unsigned stage=elapsed/3500%4;
+        const unsigned stage=elapsed/3500%3;
         if (stage==0) {
             char label[11];
             if (clockState.labels(ms,label,false)) frame.clockText(label);
@@ -363,6 +374,11 @@ void render(uint32_t now,uint64_t ms)
     if (temporaryView && now-temporaryViewAt>=temporaryViewMs) temporaryView=0;
     if (diagnostic) frame=diagnosticFrame(diagnostic,ms-diagnosticSince);
     else if (game.active()) game.render(frame,now);
+    else if (temporaryView==VisionView) {
+        if (visionPixels) memcpy(frame.columns,visionData,32);
+        else if (strlen(visionData)>7) frame.scrollText(visionData,now-temporaryViewAt,8);
+        else frame.text(visionData,(32-int(strlen(visionData))*4)/2);
+    }
     else if (peripheralView || temporaryView) renderPeripheral(frame,now,ms);
     else switch (s.mode) {
     case DISPLAY_CLOCK: case DISPLAY_DATE: {
@@ -533,7 +549,7 @@ void setup()
     masterSerial.setTxBufferSize(512);
     masterSerial.begin(115200,SERIAL_8N1,33,32);
     peripheralsBegin();
-    Serial.println("TOTET Smart Display 0.4.0-alpha.2 ready");
+    Serial.println("TOTET Smart Display 0.5.0-alpha.1 ready");
 }
 
 void loop()

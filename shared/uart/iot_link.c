@@ -78,6 +78,12 @@ bool iot_config_valid(const uint8_t *b,size_t size)
             read16(b+6)<=4095 && read16(b+8)<=400 && b[10]>=25 && b[10]<=200;
     case IOT_CONFIG_COLOR_WHITE: case IOT_CONFIG_COLOR_BLACK: case IOT_CONFIG_JOY_VERIFIED:
         return size==1;
+    case IOT_CONFIG_VISION:
+        if (size<4 || b[2]<1 || b[2]>10) return false;
+        if (b[1]==1) return size==35;
+        if (b[1]!=0 || size>35) return false;
+        for (size_t i=3;i<size;i++) if (b[i]<32 || b[i]>126) return false;
+        return true;
     case IOT_CONFIG_VIEW:
         return (size==2 && b[1]<=IOT_VIEW_CYCLE) ||
             (size==3 && b[1]>IOT_VIEW_OFF && b[1]<=IOT_VIEW_CYCLE && b[2]>=5 && b[2]<=60);

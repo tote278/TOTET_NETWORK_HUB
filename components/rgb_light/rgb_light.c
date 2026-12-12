@@ -83,13 +83,13 @@ static void rgb_task(void *unused)
             automation_display_queued=false;
             portEXIT_CRITICAL(&status_lock);
         }
-        const bool manual=xQueueReceive(requests,&current,0)==pdTRUE;
+        const bool manual=requests && xQueueReceive(requests,&current,0)==pdTRUE;
         if (manual) { started=now; automatic=false; }
         if (rule.trigger && now-last_evaluated>=250) {
             last_evaluated=now;
             bool display_queued;
             if (evaluate(&rule,&edge,now,&display_queued)) {
-                if (!manual && (current.mode==RGB_OFF || automatic || now-started>=(uint64_t)current.seconds*1000)) {
+                if (requests && !manual && (current.mode==RGB_OFF || automatic || now-started>=(uint64_t)current.seconds*1000)) {
                     current=rule.rgb;
                     started=now;
                     automatic=true;
@@ -121,9 +121,12 @@ static void rgb_task(void *unused)
 
 esp_err_t rgb_light_start(void)
 {
+#ifdef TOTET_HAS_HW479
     requests=xQueueCreate(1,sizeof(rgb_request_t));
+    if (!requests) return ESP_ERR_NO_MEM;
+#endif
     rules=xQueueCreate(1,sizeof(automation_rule_t));
-    if (requests && rules && xTaskCreate(rgb_task,"totet_rgb",3072,NULL,2,&worker)==pdPASS) return ESP_OK;
+    if (rules && xTaskCreate(rgb_task,"totet_rgb",3072,NULL,2,&worker)==pdPASS) return ESP_OK;
     if (requests) vQueueDelete(requests);
     if (rules) vQueueDelete(rules);
     requests=NULL;

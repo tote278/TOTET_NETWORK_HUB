@@ -31,7 +31,7 @@ uint8_t columns[32]={};
 constexpr char Page[]=R"HTML(<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TOTET Local</title>
 <style>body{font:16px system-ui;background:#161a20;color:#eef;max-width:34rem;margin:auto;padding:1rem}button,select{padding:.6em;margin:.2em}canvas{width:100%;background:black;image-rendering:pixelated}output{display:block;margin:1em 0}</style>
 <h1>TOTET Local</h1><canvas width="32" height="8" aria-label="LED Matrix"></canvas><output id="state">Đang đọc SLAVE…</output>
-<div><button data-cmd="view 5">Đồng hồ</button><button data-cmd="view 1">Nhiệt độ</button><button data-cmd="view 2">Độ ẩm</button><button data-cmd="view 3">Màu</button></div>
+<div><button data-cmd="view 5">Đồng hồ</button><button data-cmd="view 1">Nhiệt độ</button><button data-cmd="view 2">Độ ẩm</button></div>
 <div><select id="game" aria-label="Game"><option>Trail</option><option>Loop</option><option>Paddle</option><option>Bricks</option><option>Runner</option><option>Orbit</option><option>Road</option><option>Glide</option><option>Stack</option></select><button id="start">Chơi</button><button data-cmd="key 5">Tạm dừng</button><button data-cmd="exit">Thoát</button></div>
 <div><button data-cmd="key 4">◀</button><button data-cmd="key 2">▲</button><button data-cmd="key 8">▼</button><button data-cmd="key 6">▶</button><button data-cmd="key A">A</button></div><output id="notice" aria-live="polite"></output>
 <script>const token=')HTML";
@@ -40,7 +40,7 @@ const $=id=>document.getElementById(id), c=document.querySelector('canvas').getC
 async function command(body){try{const r=await fetch('/command',{method:'POST',headers:{'X-TOTET-Local':token,'Content-Type':'text/plain'},body});$('notice').textContent=r.ok?'Đã gửi':'Lệnh bị từ chối';}catch{$('notice').textContent='Mất kết nối SLAVE';}}
 for(const b of document.querySelectorAll('[data-cmd]'))b.onclick=()=>command(b.dataset.cmd);
 $('start').onclick=()=>command('game '+$('game').selectedIndex+' 2');
-async function poll(){try{const r=await fetch('/state');if(!r.ok)throw Error();const s=await r.json();c.clearRect(0,0,32,8);c.fillStyle='#ff364c';for(let x=0;x<32;x++){const col=parseInt(s.frame.slice(x*2,x*2+2),16);for(let y=0;y<8;y++)if(col&(1<<y))c.fillRect(x,y,1,1);}$('state').textContent=[s.t===null?'Nhiệt độ —':s.t/10+' °C',s.h===null?'Độ ẩm —':s.h/10+'%',s.color||'Màu —','Điểm '+s.score].join(' · ');}catch{c.clearRect(0,0,32,8);$('state').textContent='Mất kết nối SLAVE';}setTimeout(poll,500);}poll();</script></html>)HTML";
+async function poll(){try{const r=await fetch('/state');if(!r.ok)throw Error();const s=await r.json();c.clearRect(0,0,32,8);c.fillStyle='#ff364c';for(let x=0;x<32;x++){const col=parseInt(s.frame.slice(x*2,x*2+2),16);for(let y=0;y<8;y++)if(col&(1<<y))c.fillRect(x,y,1,1);}$('state').textContent=[s.t===null?'Nhiệt độ —':s.t/10+' °C',s.h===null?'Độ ẩm —':s.h/10+'%','Điểm '+s.score].join(' · ');}catch{c.clearRect(0,0,32,8);$('state').textContent='Mất kết nối SLAVE';}setTimeout(poll,500);}poll();</script></html>)HTML";
 
 bool header(httpd_req_t *request,const char *name,const char *value)
 {

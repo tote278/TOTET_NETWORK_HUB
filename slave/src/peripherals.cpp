@@ -8,6 +8,8 @@
 #include <driver/rmt.h>
 
 namespace {
+// Preserve the NVS layout and calibration, never claim pins of a removed GY-31.
+constexpr bool HasTcs3200=false;
 constexpr gpio_num_t Dht=GPIO_NUM_4, ColorS2=GPIO_NUM_26, ColorS3=GPIO_NUM_5, ColorOut=GPIO_NUM_36;
 constexpr int Switch=39;
 constexpr adc1_channel_t AxisX=ADC1_CHANNEL_6, AxisY=ADC1_CHANNEL_7; // GPIO34,35
@@ -79,6 +81,7 @@ bool colorInit()
 
 void apply(uint8_t next,uint32_t now)
 {
+    if (!HasTcs3200) next &= ~IOT_COLOR;
     const uint8_t changed=settings.enabled^next;
     settings.enabled=next; sample.enabled=next;
     if (changed&IOT_JOYSTICK) {
@@ -238,6 +241,7 @@ bool save(const Settings &value)
 
 bool setEnabled(uint8_t mask,bool enabled,uint32_t now)
 {
+    if (!HasTcs3200 && (mask&IOT_COLOR)) return false;
     auto next=settings;
     if (enabled) next.enabled|=mask;
     else next.enabled&=~mask;
@@ -259,6 +263,7 @@ bool saveAxis(unsigned axis, const AxisCalibration &cal)
 
 bool saveColor(bool white,uint32_t now)
 {
+    if (!HasTcs3200) return false;
     if (!(sample.valid&IOT_COLOR) || now-colorSampleAt>=950) return false;
     auto next=settings;
     memcpy(white ? next.color.white : next.color.dark,sample.hz,sizeof(sample.hz));
@@ -285,7 +290,7 @@ void peripheralsTick(uint32_t now)
 {
     if (settings.enabled&IOT_JOYSTICK) readJoystick(now);
     if (settings.enabled&IOT_ENVIRONMENT) readEnvironment(now);
-    if (settings.enabled&IOT_COLOR) readColor(now);
+    if (HasTcs3200 && (settings.enabled&IOT_COLOR)) readColor(now);
 }
 
 iot_sample_t peripheralsRead(uint32_t now)
