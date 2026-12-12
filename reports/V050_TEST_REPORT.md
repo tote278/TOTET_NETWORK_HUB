@@ -5,11 +5,26 @@
 | Kết quả | Quan sát thực tế |
 |---|---|
 | PASS_HARDWARE | REST probe trả HTTP 200. Khởi tạo host với PHY nội, tác vụ host, USB client và UVC đều trả ESP_OK. |
-| FAIL_HARDWARE | Webcam và chuột có dây lần lượt dùng cùng đầu OTG. Cả hai lần host đều báo `port_no_attach`, chưa có descriptor. |
+| FAIL_HARDWARE · lượt webcam | Khi người dùng xác nhận đã cắm webcam, cổng báo `port_no_attach`, chưa có descriptor. |
+| INVALID · lượt chuột | Người dùng đính chính chưa cắm chuột, không có chuột USB có dây. Thu hồi kết luận ở commit `730d617` và loại `.local/v050-diag2/mouse-control.json` khỏi phép đối chứng. |
 | UNKNOWN | Chưa đo được VBUS tại thiết bị khi có tải. Log chưa phân biệt được nguyên nhân nằm ở nguồn, vai trò cổng hay đường tín hiệu. |
 | BLOCKED | Chưa có tốc độ bus, mode MJPEG hoặc frame trên MASTER để nghiệm thu camera và Face Detection. |
 
-Mẫu chuột nằm tại `.local/v050-diag2/mouse-control.json`. [Checkpoint và bằng chứng lượt webcam](../CHECKPOINT.md).
+### Brownout trên MASTER
+
+Hai lần GET `system/status` trên MASTER diag2 tại 192.0.2.101 trả `brownout` lúc 00:26:58 và 00:27:00 ngày 13/12/2026 (UTC+7). Uptime tương ứng 415 và 418 s. Lấy giờ laptop trừ uptime nguyên giây cho mốc boot xấp xỉ 00:20:02–03. Firmware lấy lý do từ `esp_reset_reason()`. Đây là bằng chứng bộ dò sụt áp của chip đã kích hoạt. Điện áp thấp nhất, thời gian sụt và vị trí sụt trên đường cấp nguồn chưa được đo. [Mẫu REST](../.local/v050-diag2/reset-observation-20261213-002700.json) · [Brownout trên ESP32-S3](https://docs.espressif.com/projects/esp-idf/en/v5.5/esp32s3/api-guides/fatal-errors.html#brownout).
+
+Lần boot diag2 trước đó báo `power_on` và từng chạy USB Host. Log USB của lần boot brownout ghi hai lần từ chối probe do ngưỡng dự phòng heap ở giây 81,410 và 92,946. Host và UVC sau đó khởi tạo thành công ở giây 125,682–125,683, rồi ghi `port_no_attach` ở giây 125,732. Khi đọc REST, `connected=0`, `usb_errors=0`, `seq=0`. Các sự kiện này đều sau reset. Log trên chip lưu trong RAM theo từng lần boot. Chưa có bản ghi đồng thời về thao tác cắm webcam, VBUS có tải hay nguồn của chip ngay trước 00:20:02. Quan hệ nhân quả giữa webcam và brownout là **UNKNOWN**.
+
+### Đối chiếu USB Camera của Espressif và khả năng dùng Jieli
+
+So với ví dụ ESP-IDF v5.5 cho ESP32-S3, TOTET dùng cùng chuỗi `usb_host_install`, xử lý sự kiện thư viện, `uvc_host_install`, mở rồi chạy stream. Cả hai cho IDF thiết lập PHY nội và dùng ngắt level 1. TOTET dùng `usb_host_uvc` 2.6.1, thêm USB client để đọc descriptor và theo dõi root port. Ví dụ mở theo cấu hình MJPEG đặt trước, mặc định 640×480 ở 15 FPS khi có PSRAM. TOTET đợi frame list và chỉ chấp nhận mode camera công bố. Khác biệt khi chọn mode chỉ có tác dụng sau enumeration. [Mã ví dụ v5.5](https://github.com/espressif/esp-idf/blob/v5.5/examples/peripherals/usb/host/uvc/main/main.c) · [Driver TOTET](../components/vision/vision.c).
+
+**UNKNOWN · Full-Speed.** Webcam Jieli `4C4A:4A55` khai báo 400 mA. Windows đã đọc descriptor ở High-Speed với MJPEG nhỏ nhất 352×288 ở 25/30 FPS. V0.5 chỉ nhận MJPEG 160×120 hoặc 320×240 ở 1–15 FPS. Espressif nêu khả năng đọc khoảng 0,5 MB/s trên S3 và giới hạn gói 512 byte trong ví dụ. Nếu nhận được descriptor Full-Speed, cần đối chiếu endpoint, alternate setting và khoảng frame thực tế trước khi đánh giá 352×288. Khi đó còn phải kiểm kích thước JPEG đỉnh so với trần 64 KiB/frame, ba buffer PSRAM cho driver, ba URB 4 KiB và decoder. Một ảnh RGB888 352×288 cần 304.128 B, tăng 73.728 B so với buffer 320×240 hiện tại. Chưa có frame hoặc FPS đo được trên board. [Giới hạn ví dụ](https://github.com/espressif/esp-idf/blob/v5.5/examples/peripherals/usb/host/uvc/README.md) · [Descriptor Windows và tốc độ đã đo](../CHECKPOINT.md).
+
+### Phương án DVP cho phiên bản sau
+
+Driver `esp32-camera` của Espressif hỗ trợ ESP32-S3, OV2640 và OV5640. OV2640 đáng ưu tiên cho JPEG 320×240 đưa vào decoder và model hiện có. OV5640 phù hợp nếu cần ảnh tĩnh độ phân giải cao hơn. Khả năng lắp trên MASTER cụ thể còn **UNKNOWN**. DVP song song cần tám đường dữ liệu, PCLK, XCLK, VSYNC, HREF và hai đường SCCB. RESET/PWDN phụ thuộc module. Cần sơ đồ đúng revision để kiểm chân thực sự đưa ra ngoài, tránh xung đột với Flash/PSRAM, UART, native USB và chân strap, đồng thời xác minh nguồn và mức logic. DVP cũng cần ngân sách DMA/PSRAM khi AI và Wi-Fi cùng hoạt động. Đây là đánh giá khả thi, chưa triển khai backend hoặc phân chân. [Driver camera và kết nối mẫu của Espressif](https://github.com/espressif/esp32-camera).
 
 ## 12/12/2026 · SLAVE AP và MASTER qr1
 
