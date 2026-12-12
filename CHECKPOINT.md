@@ -1,12 +1,16 @@
 # V0.5 · 12/12/2026 · SLAVE AP và MASTER qr1 đã chạy trên board
 
-**Đang chờ thao tác vật lý.** Người dùng chưa thể rút cáp nạp CH343. Giữ webcam rời, USB Host, camera và AI OFF. Giữ Windows Automatic DHCP, Wi-Fi, GPIO, nguồn, partition và NVS. Không nạp hoặc reset lại. [Dashboard LIVE](http://192.0.2.109/) · [bằng chứng và rollback](reports/V050_TEST_REPORT.md).
+**20:03 · Kiểm qua LAN sau khi dùng nguồn ngoài.** Người dùng đã rút webcam để đo VBUS tại cổng native. USB Host và AI OFF. Tiếp tục từ [đo điện áp](docs/USB_CAMERA_GUIDE.md), sau đó đọc lại heap ngay trước probe.
+
+- **PASS_HARDWARE DNS** Uptime 71 s, tổng 0, upstream unknown và latency null. Chặn a8.net tại chỗ vẫn unknown. Chuyển tiếp Wikipedia UDP và YouTube TCP thành công, Query Log lần lượt 21 và 9 ms, upstream online 192.0.2.1. a8.net qua router có 2 đáp án, qua Hub UDP/TCP đều NXDOMAIN. Blocklist compact 6.005 active và persistent, pause 0.
+- **Windows** Wi-Fi interface 21 dùng DHCP, resolver mặc định 192.0.2.1. Đã lưu baseline và chạy Apply với WhatIf, xác định đúng Hub qua mDNS. Dữ liệu cục bộ trong `.local/v050-live/lan-resume.json`, `lan-idle.json` và `windows-before-camera.json`.
+- **Bộ nhớ trước USB** Heap nội lần đầu 149.503 B, bốn mẫu sau 154.911–154.923 B. Ngưỡng lúc probe 153.304 B. Khối nội lớn nhất 73.728 B, PSRAM trống 8.140.336 B. Uptime 108 s, UART online, RTT mẫu 40 ms. Webcam, FPS và DNS dưới tải AI chờ kiểm điện.
 
 - **PASS_HOST** Trên source sạch `8a394a4` sau sửa QR, đã chạy xong 41 test Python, 21 nhóm native, Edge, 26 JPEG, sáu hợp đồng output và sanitizer cho QR. Không cần lặp hoặc tải lại model.
 - **PASS_HARDWARE** Đã đối chiếu SHA-256, USB, MAC, JEDEC, backup, app cũ, bảng phân vùng và nạp app-only tại `0x10000` theo thứ tự SLAVE COM10 `0.5.0-alpha.1` AP rồi MASTER COM20 `0.5.0-alpha.1-qr1-perf-none`. Đọc lại digest app và các vùng bảo vệ đều khớp trước khi boot. Quyền nạp hai gói đã dùng xong.
 - **PASS_HARDWARE** Dashboard LIVE, DNS UDP/TCP trực tiếp và 6.005 domain còn active. UART, giờ UTC+7, DHT11, joystick tại tâm, menu, 9 game, tạm dừng và tiếp tục Loop, Automation nhiệt độ qua UART. Đã thoát game và khôi phục rule OFF. Keypad kiểm mức chờ. AP RAM đang tắt. HW-479, TCS3200 và buzzer không dùng. [Pinout](docs/PINOUT.md).
 - **PASS_HARDWARE lưu model** Hai lượt Person → Hand và Gesture → Cat → Dog, mỗi lượt giải phóng về 8.140.336 B PSRAM trống. Face 224 nằm trong Flash. Năm model RAM cần nạp lại sau mất nguồn. Chưa chạy suy luận. [Số đo](reports/V050_AI_BENCHMARK.md).
-- **UNKNOWN / BLOCKED** Chưa xác minh VBUS, vai trò host, dòng webcam và bảo vệ dòng ngược. Khi người dùng sẵn sàng, tiếp tục [bước 2–3 trong hướng dẫn USB](docs/USB_CAMERA_GUIDE.md). Sau khi xác nhận đã tháo CH343 và đủ điều kiện điện, đọc descriptor thực từ `vision/usb`, kiểm MJPEG và JPEG thật trên [Camera Studio](http://192.0.2.109/#camera) trước khi thử AI. Không bật `vbus_checked` thay người dùng khi chưa có xác nhận. Không dùng laptop suy luận.
+- **UNKNOWN / BLOCKED** Chưa xác minh VBUS, vai trò host, dòng webcam và bảo vệ dòng ngược. Khi người dùng sẵn sàng, tiếp tục [bước 2–3 trong hướng dẫn USB](docs/USB_CAMERA_GUIDE.md). Sau khi xác nhận đủ điều kiện điện và kết nối webcam, đọc descriptor thực từ `vision/usb`, kiểm MJPEG và JPEG thật trên [Camera Studio](http://192.0.2.109/#camera) trước khi thử AI. Không bật `vbus_checked` thay người dùng khi chưa có xác nhận. Không dùng laptop suy luận.
 
 # Checkpoint · 11/12/2026 · V0.4 alpha.2
 
