@@ -50,7 +50,7 @@ const labels = {
   topDomains: ["Tên miền bị chặn", "Top blocked domains"], topNote: ["Theo số lượt chặn", "By query count"],
   resources: ["Tài nguyên thiết bị", "Device resources"], resourcesNote: ["ESP32-S3 · bộ nhớ và kết nối", "ESP32-S3 · memory and connectivity"],
   modules: ["Trạng thái module", "Module status"], modulesNote: ["Dịch vụ theo môi trường chạy", "Services in this runtime"],
-  wifiState: ["Wi-Fi", "Wi-Fi"], upstream: ["Upstream DNS", "Upstream DNS"], latency: ["Độ trễ DNS", "DNS latency"],
+  wifiState: ["Wi-Fi", "Wi-Fi"], upstream: ["Upstream DNS", "Upstream DNS"], awaiting_upstream:["Chờ phản hồi DNS","Awaiting DNS response"], latency: ["Độ trễ DNS", "DNS latency"],
   uptime: ["Thời gian chạy", "Uptime"], heap: ["Heap trống", "Free heap"], heapMin: ["Heap thấp nhất", "Minimum free heap"],
   psram: ["PSRAM trống", "Free PSRAM"], flash: ["Flash ứng dụng", "App flash"], rssi: ["Tín hiệu RSSI", "RSSI signal"],
   version: ["Firmware", "Firmware"], resetReason: ["Nguyên nhân reset", "Reset reason"],
@@ -451,7 +451,7 @@ function renderStatus() {
   }
   $("signals").replaceChildren(
     signal("Wi-Fi", "wifi", statusMark(status.wifi.state)), signal("IP", "hub", status.wifi.ip ?? "N/A"),
-    signal(l("upstream"), "pulse", statusMark(dns?.upstream)), signal(l("latency"), "gauge", dns?.latency_ms == null ? "N/A" : fmt(dns.latency_ms) + " ms"),
+    signal(l("upstream"), "pulse", statusMark(dns?.upstream==="unknown" && dns?.listening ? "awaiting_upstream" : dns?.upstream)), signal(l("latency"), "gauge", dns?.latency_ms == null ? "N/A" : fmt(dns.latency_ms) + " ms"),
     signal(l("uptime"), "bolt", dur(status.uptime_s)));
   $("wifi-error").hidden = status.wifi.state !== "offline";
   const wifi = status.wifi;
@@ -1534,7 +1534,7 @@ function drawPreview(){
   }
 }
 function renderUsb(s){
-  vDevice=String(s.connected)+"-"+s.vid+"-"+s.pid;
+  vDevice=[s.connected,s.vid,s.pid,s.usb_log_seq].join("-");
   const select=vId("mode"),old=select.value,options=new Map();
   vId("usb").textContent=s.connected?[s.manufacturer,s.product,"VID/PID "+[s.vid,s.pid].map(n=>n.toString(16).padStart(4,"0")).join("/"),
     "UVC 0x"+s.uvc.toString(16),s.mbps+" Mbit/s",s.declared_ma+" mA khai báo"].join(" · "):"Chưa thấy webcam";
@@ -1553,10 +1553,13 @@ function renderUsb(s){
     select.add(new Option(w+"×"+h+" · "+(1e7/t).toFixed(1)+" FPS",k));
   if(options.has(old))select.value=old;
   vId("start").disabled=!options.size||!!s.wanted;
-  if(s.connected&&!options.size)vDevice="";
+  const st=snapshot.status;
+  const boot="Boot "+st.reset_reason+" · uptime "+st.uptime_s+" s · Wi-Fi "+st.wifi.phase+" · IP "+(st.wifi.ip??"—");
+  const stages=(s.usb_log??[]).map(e=>e.ms+" ms · "+e.stage+" · "+e.result+" · "+e.value);
+  vId("usb-log").textContent=[boot,"Heap nội "+s.internal+" B · DMA "+s.dma_free+" B · khối DMA lớn nhất "+s.dma_largest+" B",...stages].join("\n");
 }
 function renderVision(s){
-  vId("state").textContent=({off:"Chưa bật USB",waiting_usb:"Đang chờ webcam",connected:"Đã nhận camera",offline:"Mất kết nối camera",stream:"Đang thu ảnh",stopped:"Đã dừng",retry_limit:"Đã dừng sau 3 lần lỗi",ai_reserve:"Dừng AI để giữ RAM",decode_failed:"Không giải mã được ảnh",open_failed:"Không mở được MJPEG",reserve:"Thiếu bộ nhớ dự phòng"}[s.state]??s.state)+" · "+vNames[s.selected]+(s.rule?" · LED bật":"");
+  vId("state").textContent=({off:"Chưa bật USB",init_retry:"Khởi tạo lỗi · xem nhật ký USB rồi thử lại",descriptor_error:"Có sự kiện USB · lỗi đọc descriptor",no_uvc:"Đã nhận thiết bị USB thiếu VideoControl",waiting_usb:"Host sẵn sàng · chờ thiết bị hoàn tất enumeration",connected:"Đã nhận camera",offline:"Mất kết nối camera",stream:"Đang thu ảnh",stopped:"Đã dừng",retry_limit:"Đã dừng sau 3 lần lỗi",ai_reserve:"Dừng AI để giữ RAM",decode_failed:"Không giải mã được ảnh",open_failed:"Không mở được MJPEG",reserve:"Thiếu bộ nhớ dự phòng"}[s.state]??s.state)+" · "+vNames[s.selected]+(s.rule?" · LED bật":"");
   vId("fps").textContent=s.fps.toFixed(1)+" FPS · AI "+s.ai_fps.toFixed(1)+" FPS · #"+s.seq+" · bỏ "+s.drops;
   vId("color").textContent=s.rgb?"ROI · RGB "+s.rgb.join(" / ")+" · HSV "+s.hsv.join(" / ")+" · "+s.hex+" · Track "+(s.track||"—"):"";
   vId("detections").textContent=s.boxes.map(d=>d.label+(d.label==="QR"?"":" "+Math.round(100*d.score)+"%")).join(" · ");
@@ -1586,7 +1589,7 @@ async function watchVision(gen){
       if(page==="bench")s.rtt=(await api("display/status")).sample_rtt_ms;
       if(gen!==vGeneration)return;
       renderVision(s);
-      if(page==="camera"&&vDevice!==String(s.connected)+"-"+s.vid+"-"+s.pid){
+      if(page==="camera"&&vDevice!==[s.connected,s.vid,s.pid,s.usb_log_seq].join("-")){
         const usb=await api("vision/usb");if(gen!==vGeneration)return;renderUsb(usb);
       }
       if((!s.running||(!s.result_seq&&vId("layer").value==="result"&&page!=="dataset"))&&!vFrozen)clearPreview();

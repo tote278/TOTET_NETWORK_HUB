@@ -34,6 +34,7 @@ static const char *const outcome_names[] = {
 
 typedef struct {
     unsigned generation;
+    bool health_probe;
     int connection;
     uint64_t received_us;
     uint16_t length;
@@ -77,7 +78,8 @@ typedef struct {
     uint32_t total, blocked, hits, errors, truncated, malformed, dropped, untracked;
     int latency;
     unsigned upstream;  // 0: unknown, 1: online, 2: unreachable, 3: degraded, 4: loop
-    uint32_t forwarding_loops;
+    uint32_t forwarding_loops, upstream_sample_sequence;
+    bool sampled_by_probe;
     bool listening, enabled, logging;
     uint64_t pause_until;
     uint32_t upstream_ip;
@@ -324,6 +326,7 @@ static void worker(void *context)
             continue;
         }
         const wifi_dns_network_t route = network;
+        const uint32_t sample_sequence = state->upstream_sample_sequence;
         const uint64_t lookup_time = now_ms();
         const bool filtering = filtering_locked(lookup_time);
         const unsigned revision = filter_epoch.revision;
@@ -332,10 +335,10 @@ static void worker(void *context)
         int elapsed = -1;
         size_t length = 0;
         outcome_t outcome = ALLOWED;
-        if (filtering && req.question.class_code == 1 && timed_policy(&trace, req.question.name)) {
+        if (!job->health_probe && filtering && req.question.class_code == 1 && timed_policy(&trace, req.question.name)) {
             outcome = BLOCKED;
             length = dns_build_reply(job->query, &req, answer, 3, false);
-        } else {
+        } else if (!job->health_probe) {
             timed_lock(&trace);
             if (job->generation == generation && revision == filter_epoch.revision) {
                 const uint64_t cache_start = now_us();
@@ -375,7 +378,10 @@ static void worker(void *context)
             timed_lock(&trace);
             data->forwarding_question = NULL;
             data->attempted_count = 0;
-            if (job->generation == generation) {
+            if (job->generation == generation &&
+                (!job->health_probe || sample_sequence == state->upstream_sample_sequence)) {
+                ++state->upstream_sample_sequence;
+                state->sampled_by_probe = job->health_probe;
                 state->forwarding_loops += loop || reentered;
                 state->upstream = reply.size ? (reply.endpoint || loop || data->reflected ? 3 : 1) :
                     loop || reentered || data->reflected ? 4 : count ? 2 : 0;
@@ -384,6 +390,8 @@ static void worker(void *context)
                 elapsed = state->latency;
             }
             unlock();
+            // Internal probes share forwarding and loop detection. They have no client socket.
+            if (job->health_probe) continue;
             if (reply.size) {
                 length = reply.size;
             } else {
@@ -522,7 +530,7 @@ static void listener(void *unused)
 {
     int tcp = -1, udp = -1;
     wifi_dns_network_t current = {0};
-    uint64_t retry_at = 0;
+    uint64_t retry_at = 0, health_due = 0;
     for (;;) {
         wifi_dns_network_t candidate = {0};
         if (!wifi_dns_network(&candidate) || !private_ipv4(candidate.address) ||
@@ -537,6 +545,7 @@ static void listener(void *unused)
                             (candidate.address && (udp < 0 || tcp < 0) && now_ms() >= retry_at);
         if (rebind || dns_route_requires_sync(candidate.upstream, current.upstream, network.upstream)) {
             ++generation;
+            health_due = 0;
             if (rebind) {
                 udp_listener = -1;
                 state->listening = false;
@@ -572,6 +581,18 @@ static void listener(void *unused)
             vTaskDelay(pdMS_TO_TICKS(250));
             continue;
         }
+        job_t job = {.connection = -1};
+        lock();
+        job.generation = generation;
+        const bool check = dns_health_due(state->upstream==1, network.upstream, now_ms(), health_due);
+        unlock();
+        if (check) {
+            job.health_probe = true;
+            job.length = dns_health_question(job.query);
+            job.received_us = now_us();
+            health_due = now_ms() + (xQueueSend(jobs, &job, 0) == pdTRUE ? 30000 : 1000);
+            job.health_probe = false;
+        }
         fd_set sockets;
         FD_ZERO(&sockets);
         FD_SET(tcp, &sockets);
@@ -579,7 +600,7 @@ static void listener(void *unused)
         struct timeval wait = {.tv_usec = 250000};
         if (select((tcp > udp ? tcp : udp) + 1, &sockets, NULL, NULL, &wait) <= 0) continue;
         lock();
-        job_t job = {.generation = generation, .connection = -1};
+        job.generation = generation;
         unlock();
         if (FD_ISSET(udp, &sockets)) {
             socklen_t size = sizeof(job.peer);
@@ -775,6 +796,8 @@ cJSON *dns_service_stats(void)
     cJSON_AddStringToObject(root, "upstream", upstream_states[snapshot->upstream]);
     cJSON_AddBoolToObject(root, "cache_only", cached && snapshot->listening &&
                          (snapshot->upstream == 2 || snapshot->upstream == 4));
+    cJSON_AddStringToObject(root,"upstream_sample",snapshot->upstream == 0 ? "pending" :
+                            snapshot->sampled_by_probe ? "probe" : "client");
     ip_json(root, "upstream_ip", snapshot->upstream_ip);
     cJSON *total = cJSON_AddArrayToObject(root, "history");
     cJSON *allowed = cJSON_AddArrayToObject(root, "history_allowed");

@@ -3,6 +3,8 @@
 
 #define DNS_ROUTE_CAP 2
 
+size_t dns_health_question(uint8_t query[DNS_QUERY_CAP]);
+bool dns_health_due(bool online, const uint32_t addresses[DNS_ROUTE_CAP], uint64_t now, uint64_t due);
 bool dns_upstream_eligible(uint32_t address);
 bool dns_route_requires_sync(const uint32_t desired[DNS_ROUTE_CAP], const uint32_t listener[DNS_ROUTE_CAP],
                              const uint32_t published[DNS_ROUTE_CAP]);

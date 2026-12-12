@@ -1,5 +1,16 @@
 # V0.5 · 12/12/2026 · SLAVE AP và MASTER qr1 đã chạy trên board
 
+## MASTER diag1 · chẩn đoán USB và khởi động độc lập
+
+**Đang chạy qr1.** Hai mẫu REST trên cùng lần boot tại 192.0.2.109 cho uptime 38 và 389 s, reset reason power_on. Nhật ký ứng dụng ghi association ở giây 2, GOT_IP và SNTP ở giây 3, clock_synchronized ở giây 5. Wi-Fi chuyển từ handoff sang online, RSSI −63 / −65 dBm. Windows vẫn liệt kê COM20 lúc kiểm tra. Chưa bắt được lần rút cáp gây mất liên lạc, chưa quy nguyên nhân cho nguồn hay brownout.
+
+- DNS listener mở với total 0, unknown và latency null trước lần forward. Cuối lượt upstream online 192.0.2.1, 11 ms. Router trả A example.com nhưng timeout với NS của root. Candidate kiểm A example.com bằng worker hiện có khi nhận tuyến DHCP hoặc upstream mất trạng thái online. Thử lại sau 30 s khi cần, có kiểm generation, phản xạ DNS, fallback và timeout. Probe dùng upstream cấu hình của Hub, tách khỏi Query Log, cache và bộ đếm client.
+- USB thực tế ở cả hai mẫu là OFF, host 0. Heap nội của Vision 151.227 rồi 156.815 B, ngưỡng probe 153.304 B. Khối lớn nhất 77.824 B, PSRAM 8.140.336 B. DMA và tín hiệu attach của lần báo lỗi trước còn UNKNOWN. PHY nội OTG do IDF cấp khi host_install thành công, GPIO19 D− / GPIO20 D+, console UART0 và secondary NONE. UART SLAVE dùng 17/18. CH343 phục vụ UART. VBUS, vai trò đầu nối và dòng cấp của mạch cần xác minh bằng phần cứng.
+- Candidate đăng ký cả observer và UVC trước khi xử lý sự kiện enumeration. Camera Studio lưu 16 sự kiện gần nhất trong RAM theo uptime, mã lỗi và giá trị, gồm memory gate, host/PHY, client, UVC, attach/enable của root port, mở thiết bị, descriptor, số mode và lỗi mở stream. Cờ attach được lấy mẫu khoảng 50 ms khi host chạy. Log chỉ ra giai đoạn quan sát được, VBUS vẫn cần đo tại cổng.
+- **PASS_HOST** Kiểm lịch probe và query A, DNS transport/failover, Wi-Fi recovery và SNTP trong native tests. Kiểm logic Dashboard với ba input gồm cổng trống, mode MJPEG ngoài giới hạn và mode tương thích. **PASS_BUILD** MASTER 2.411.696 B, app-only tại 0x10000, slot 3 MiB, partition và rollback đã đối chiếu. **UNKNOWN** Kết quả candidate trên board, lý do mất mạng lúc tháo cáp, camera Full-Speed và ảnh. **BLOCKED** Nạp candidate chờ phê duyệt riêng, webcam chờ xác minh VBUS.
+- [Gói MASTER diag1](artifacts/release/totet-0.5.0-alpha.1-diag1-n16r8-perf-none-app-only.zip) có SHA-256 `e988ee1a7a2ac73fbb5c057eb0a0d11637e4046d4a68b09937569da47e3b3515`. SHA-256 app `9e5d34e5444862664b2debd4c02556ad2e04f3dd6a9780674c4f8282760c6b22`. Rollback qr1. Bằng chứng cục bộ trong `.local/v050-live/external-diag.json`, `external-diag-end.json`, `build-diag.log`.
+
+
 **Webcam trên Windows (12/12/2026).** USB Camera Jieli Technology `4C4A:4A55`, usbvideo, USB 2.00, UVC 1.00. Qua đầu chuyển của người dùng, hub Windows xác nhận kết nối High-Speed, configuration 1, 4 interface, bus-powered, bMaxPower 200 tương ứng 400 mA. Config descriptor 652 B ở `.local/v050-live/usb4c4a-2.bin`. Endpoint video IN 0x84 isochronous, alt 1, wMaxPacketSize 0x13ff, bInterval 1.
 
 | VideoStreaming đã đọc trên laptop | Kích thước | FPS công bố |

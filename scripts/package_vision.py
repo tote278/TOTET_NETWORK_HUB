@@ -19,6 +19,12 @@ def package():
         partition=z.read("partitions.bin")
         rollback=digest(z.read("firmware.bin"))
     check(rollback=="23c7e945f44a4c4f42b790be88b55c78090b2d093664e070eec2714030cdd7d2","rollback app")
+    if version == "0.5.0-alpha.1-diag1":
+        old = release / "totet-0.5.0-alpha.1-qr1-n16r8-perf-none-app-only.zip"
+        check(digest(old.read_bytes()) == "3952494a6ab67db32b31af24b388c2a572949cbdf6c6874fb938071cde8b27af", "qr1 rollback ZIP")
+        with ZipFile(old) as prior:
+            rollback = digest(prior.read("firmware.bin"))
+        check(rollback == "ec0102d18805d9d86a5e53744f1bd5291ceafeaf6f9ac8b2be4bafaa33711d67", "qr1 rollback app")
     check(partition==(build/"partitions.bin").read_bytes(),"partition changed")
     info=verify(build,profile,version+"-perf-none")
     app=(build/"firmware.bin").read_bytes()

@@ -12,6 +12,21 @@ bool dns_upstream_eligible(uint32_t address)
     return first && first != 127 && first < 224;
 }
 
+// Synthetic traffic never carries a LAN client name. dns_exchange randomizes its wire ID.
+size_t dns_health_question(uint8_t query[DNS_QUERY_CAP])
+{
+    static const uint8_t question[] = {
+        0,0,1,0,0,1,0,0,0,0,0,0,7,'e','x','a','m','p','l','e',3,'c','o','m',0,0,1,0,1
+    };
+    memcpy(query, question, sizeof(question));
+    return sizeof(question);
+}
+
+bool dns_health_due(bool online, const uint32_t addresses[DNS_ROUTE_CAP], uint64_t now, uint64_t due)
+{
+    return !online && now >= due && (dns_upstream_eligible(addresses[0]) || dns_upstream_eligible(addresses[1]));
+}
+
 bool dns_route_requires_sync(const uint32_t desired[DNS_ROUTE_CAP], const uint32_t listener[DNS_ROUTE_CAP],
                              const uint32_t published[DNS_ROUTE_CAP])
 {

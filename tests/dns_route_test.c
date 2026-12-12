@@ -16,6 +16,15 @@ int main(void)
     assert(usable[0].address == router && usable[0].port == 53);
     const uint32_t two[DNS_ROUTE_CAP] = {router, approved};
     const uint32_t empty[DNS_ROUTE_CAP] = {0};
+    uint8_t probe[DNS_QUERY_CAP];
+    const size_t n = dns_health_question(probe);
+    const uint8_t expected[] = {0,0,1,0,0,1,0,0,0,0,0,0,7,'e','x','a','m','p','l','e',3,'c','o','m',0,0,1,0,1};
+    assert(n == sizeof(expected) && memcmp(probe, expected, n) == 0);
+    assert(dns_health_due(false, two, 0, 0));
+    assert(!dns_health_due(true, two, 30000, 30000));
+    assert(!dns_health_due(false, two, 29999, 30000));
+    assert(dns_health_due(false, two, 30000, 30000));
+    assert(!dns_health_due(false, empty, 30000, 0));
     assert(dns_route_requires_sync(two, two, empty));
     assert(!dns_route_requires_sync(two, two, two));
     assert(dns_route_requires_sync(two, empty, two));

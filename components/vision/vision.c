@@ -3,6 +3,7 @@
 #include "display_master.h"
 #include "esp_timer.h"
 #include "usb/uvc_host.h"
+#include "hal/usb_dwc_ll.h"
 #include "mbedtls/sha256.h"
 #include <stdatomic.h>
 #include <string.h>
@@ -36,6 +37,24 @@ static const struct {unsigned size;uint8_t digest[32];} pinned[MODEL_COUNT]={
 #include "pinned.inc"
 };
 static int64_t now(void){return esp_timer_get_time();}
+// All log entries use static labels. No USB strings, image data or credentials.
+enum { USB_LOG_CAP = 16 };
+typedef struct {
+    const char *stage;
+    esp_err_t result;
+    uint32_t at_ms;
+    unsigned value;
+} usb_log_entry_t;
+static usb_log_entry_t usb_log[USB_LOG_CAP];
+static unsigned usb_log_sequence;
+static void usb_log_locked(const char *stage, esp_err_t result, unsigned value){
+    usb_log[usb_log_sequence++ % USB_LOG_CAP] = (usb_log_entry_t){stage,result,(uint32_t)(now()/1000),value};
+}
+static void usb_note(const char *stage, esp_err_t result, unsigned value){
+    LOCK();
+    usb_log_locked(stage,result,value);
+    UNLOCK();
+}
 static bool budget(size_t extra){
     return heap_caps_get_free_size(IR)>RAM_RESERVE && heap_caps_get_free_size(VISION_EXT)>EXT_RESERVE+extra;
 }
@@ -56,6 +75,7 @@ static void device_event(const usb_host_client_event_msg_t *event,void *ctx){
     if(event->event==USB_HOST_CLIENT_EVENT_DEV_GONE){
         if(device!=event->dev_gone.dev_hdl)return;
         LOCK();
+        usb_log_locked("device_gone",ESP_OK,v.addr);
         v.addr=v.mode_addr=v.count=0;v.tries=0;v.state="offline";invalidate();
         v.product[0]=v.manufacturer[0]=0;v.vid=v.pid=v.usb=v.uvc=v.ma=0;
         UNLOCK();
@@ -64,12 +84,25 @@ static void device_event(const usb_host_client_event_msg_t *event,void *ctx){
     }
     if(device || event->event!=USB_HOST_CLIENT_EVENT_NEW_DEV)return;
     unsigned addr=event->new_dev.address;
-    if(usb_host_device_open(client,addr,&device)!=ESP_OK)return;
+    esp_err_t error=usb_host_device_open(client,addr,&device);
+    usb_note("new_device_open",error,addr);
+    if(error!=ESP_OK)return;
     const usb_device_desc_t *d=NULL;
     const usb_config_desc_t *cfg=NULL;
     usb_device_info_t info={0};
-    if(usb_host_get_device_descriptor(device,&d) || usb_host_get_active_config_descriptor(device,&cfg) ||
-       usb_host_device_info(device,&info)){errors++;return;}
+    error=usb_host_get_device_descriptor(device,&d);
+    if(error==ESP_OK)error=usb_host_get_active_config_descriptor(device,&cfg);
+    if(error==ESP_OK)error=usb_host_device_info(device,&info);
+    if(error!=ESP_OK){
+        LOCK();
+        usb_log_locked("descriptor_read",error,addr);
+        v.state="descriptor_error";
+        UNLOCK();
+        errors++;
+        usb_host_device_close(client,device);
+        device=NULL;
+        return;
+    }
     unsigned uvc=0;
     bool control=false;
     const uint8_t *p=(const uint8_t*)cfg;
@@ -86,6 +119,7 @@ static void device_event(const usb_host_client_event_msg_t *event,void *ctx){
     copy_usb(v.manufacturer,sizeof(v.manufacturer),info.str_desc_manufacturer);
     copy_usb(v.product,sizeof(v.product),info.str_desc_product);
     v.state=uvc?"connected":"no_uvc";
+    usb_log_locked(v.state,ESP_OK,addr);
     UNLOCK();
 }
 static void uvc_event(const uvc_host_driver_event_data_t *event,void *ctx){
@@ -95,7 +129,9 @@ static void uvc_event(const uvc_host_driver_event_data_t *event,void *ctx){
     LOCK();
     memset(v.modes,0,sizeof(v.modes));
     v.count=0;
-    if(uvc_host_get_frame_list(addr,0,&v.modes,&count)==ESP_OK){
+    esp_err_t result=uvc_host_get_frame_list(addr,0,&v.modes,&count);
+    usb_log_locked("uvc_modes",result,result==ESP_OK?count:0);
+    if(result==ESP_OK){
         v.mode_addr=addr;v.count=count<MODES?count:MODES;
     }
     UNLOCK();
@@ -132,23 +168,66 @@ static void transfer(const uvc_host_stream_event_data_t *event,void *ctx){
     else dropped++;
 }
 static void usb_task(void *unused){
-    for(;;){uint32_t flags=0;usb_host_lib_handle_events(portMAX_DELAY,&flags);}
+    ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
+    for(;;){
+        uint32_t flags=0;
+        esp_err_t result=usb_host_lib_handle_events(portMAX_DELAY,&flags);
+        if(result!=ESP_OK){
+            usb_note("host_events",result,flags);
+            vTaskDelay(pdMS_TO_TICKS(250));
+        }
+    }
 }
 static void camera_task(void *unused){
     usb_host_config_t cfg={.intr_flags=ESP_INTR_FLAG_LEVEL1};
     usb_host_client_config_t observer={.max_num_event_msg=5,.async.client_event_callback=device_event};
     uvc_host_driver_config_t u={.driver_task_stack_size=5120,.driver_task_priority=4,.xCoreID=1,
          .create_background_task=true,.event_cb=uvc_event};
-    if(usb_host_install(&cfg)!=ESP_OK || xTaskCreate(usb_task,"usb",4096,NULL,4,NULL)!=pdPASS ||
-       usb_host_client_register(&observer,&client)!=ESP_OK || uvc_host_install(&u)!=ESP_OK){
-        LOCK();v.state="usb_init_failed";UNLOCK();vTaskDelete(NULL);return;
+    // Dispatch enumeration only after both clients are registered.
+    TaskHandle_t daemon=NULL;
+    esp_err_t result=usb_host_install(&cfg);
+    bool installed=result==ESP_OK;
+    usb_note("host_install_internal_phy",result,0);
+    if(installed){
+        result=xTaskCreate(usb_task,"usb",4096,NULL,4,&daemon)==pdPASS?ESP_OK:ESP_ERR_NO_MEM;
+        usb_note("host_task",result,0);
     }
-    LOCK();v.host=true;if(!v.addr)v.state="waiting_usb";UNLOCK();
+    if(result==ESP_OK){
+        result=usb_host_client_register(&observer,&client);
+        usb_note("observer_register",result,0);
+    }
+    if(result==ESP_OK){
+        result=uvc_host_install(&u);
+        usb_note("uvc_install",result,0);
+    }
+    if(result!=ESP_OK){
+        if(client){usb_host_client_deregister(client);client=NULL;}
+        if(daemon)vTaskDelete(daemon);
+        esp_err_t cleanup=installed?usb_host_uninstall():ESP_OK;
+        LOCK();
+        usb_log_locked("init_cleanup",cleanup,0);
+        v.state=cleanup==ESP_OK?"init_retry":"usb_init_failed";
+        UNLOCK();
+        vTaskDelete(NULL);
+        return;
+    }
+    LOCK();v.host=true;v.state="waiting_usb";UNLOCK();
+    xTaskNotifyGive(daemon);
     uvc_host_stream_hdl_t stream=NULL;
     int64_t retry=0;
+    int previous_link=-1;
     for(;;){
         usb_host_client_handle_events(client,pdMS_TO_TICKS(50));
+        // Read-only root-port status. Host port power is not a VBUS measurement.
+        usb_dwc_dev_t *hw=USB_DWC_LL_GET_HW(0);
+        bool attached=usb_dwc_ll_hprt_get_conn_status(hw);
+        bool enabled=usb_dwc_ll_hprt_get_port_en(hw);
+        int link=attached | (enabled << 1);
         LOCK();
+        if(link!=previous_link){
+            usb_log_locked(!attached?"port_no_attach":enabled?"port_enabled":"port_attach",ESP_OK,link);
+            previous_link=link;
+        }
         if(stream && (!v.wanted || !v.running || broken || !budget(0) ||
                    now()-(v.bytes?v.timestamp:v.started)>4000000)){
             bool backoff=v.wanted && v.addr;
@@ -190,7 +269,7 @@ static void camera_task(void *unused){
         if(!err)err=uvc_host_stream_start(stream);
         if(err && stream){uvc_host_stream_close(stream);stream=NULL;}
         LOCK();v.opening=false;
-        if(err){errors++;v.tries++;v.state="open_failed";retry=now()+(500000LL<<v.tries);}
+        if(err){usb_log_locked("stream_open_start",err,v.tries+1);errors++;v.tries++;v.state="open_failed";retry=now()+(500000LL<<v.tries);}
         else {v.state="stream";v.started=now();v.frames=v.ai_runs=0;v.running=true;}
         UNLOCK();
     }
@@ -282,8 +361,13 @@ static bool command(const cJSON *b,const char *op){
     if(!strcmp(op,"probe")){
         if(!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(b,"vbus_checked")))return false;
         if(v.host)return true;
-        if(v.state || !budget(4000000) || heap_caps_get_free_size(IR)<RAM_RESERVE+55000)return false;
-        if(xTaskCreatePinnedToCore(camera_task,"camera",5120,NULL,3,NULL,1)!=pdPASS)return false;
+        if(v.state && strcmp(v.state,"init_retry"))return false;
+        size_t internal=heap_caps_get_free_size(IR);
+        if(!budget(4000000) || internal<RAM_RESERVE+55000){
+            usb_log_locked("probe_memory_gate",ESP_ERR_NO_MEM,internal);
+            return false;
+        }
+        if(xTaskCreatePinnedToCore(camera_task,"camera",5120,NULL,3,NULL,1)!=pdPASS){usb_log_locked("camera_task",ESP_ERR_NO_MEM,0);return false;}
         v.state="starting";return true;
     }
     if(!strcmp(op,"stop")){
@@ -434,7 +518,21 @@ cJSON *vision_status(bool modes){
         cJSON_AddNumberToObject(row,"id",b.id);cJSON_AddNumberToObject(row,"score",b.confidence);
         int coords[]={b.x,b.y,b.x2,b.y2};cJSON_AddItemToObject(row,"box",cJSON_CreateIntArray(coords,4));
     }
+    NUM("usb_log_seq",usb_log_sequence);
     if(modes){
+        NUM("dma_free",heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_DMA));
+        NUM("dma_largest",heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_DMA));
+        cJSON *log=cJSON_AddArrayToObject(o,"usb_log");
+        unsigned length=usb_log_sequence<USB_LOG_CAP?usb_log_sequence:USB_LOG_CAP;
+        for(unsigned i=0;i<length;i++){
+            usb_log_entry_t e=usb_log[(usb_log_sequence-length+i)%USB_LOG_CAP];
+            cJSON *row=cJSON_CreateObject();
+            cJSON_AddItemToArray(log,row);
+            cJSON_AddNumberToObject(row,"ms",e.at_ms);
+            cJSON_AddStringToObject(row,"stage",e.stage);
+            cJSON_AddStringToObject(row,"result",esp_err_to_name(e.result));
+            cJSON_AddNumberToObject(row,"value",e.value);
+        }
         const char *names[]={"?","MJPEG","YUY2","H264","H265","NV12"};
         list=cJSON_AddArrayToObject(o,"modes");
         for(int i=0;i<v.count;i++){
