@@ -1,4 +1,5 @@
 #include "engine.h"
+#include "lan_camera.h"
 #include "esp_jpeg_dec.h"
 #include "esp_timer.h"
 #include "dl_detect_espdet_postprocessor.hpp"
@@ -19,7 +20,28 @@ static std::unique_ptr<dl::detect::DetectPostprocessor> post;
 static std::unique_ptr<dl::cls::HandGestureClsPostprocessor> gesture;
 static uint8_t *rgb;
 static cv_state_t cv;
+// ESP-DL builds many small STL objects before allocating its PSRAM tensor arena.
+// Route only the constructing task's C++ allocations through the external heap.
+// ESP-IDF free() handles both heaps, including during model destruction.
+static thread_local bool building_model;
+extern "C" void *__real__Znwj(size_t size);
+extern "C" void *__wrap__Znwj(size_t size)
+{
+    if (building_model) {
+        void *p = heap_caps_malloc(size ? size : 1, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (p) return p;
+    }
+    return __real__Znwj(size);
+}
+
+class ModelAllocationScope {
+public:
+    ModelAllocationScope() { building_model = true; }
+    ~ModelAllocationScope() { building_model = false; }
+};
+
 static int active;
+static size_t rgb_capacity;
 void engine_unload()
 {
     if(scanner){quirc_destroy(scanner);scanner=nullptr;qr_w=qr_h=0;}
@@ -33,18 +55,22 @@ void engine_unload()
     cv={};
 }
 
-static bool init(int type, const char *ram)
+static bool init(int type, const char *ram, size_t capacity)
 {
-    if (type==active) return true;
+    if (type==active && rgb_capacity == capacity) return true;
     engine_unload();
     if (type>=PERSON && type<=GESTURE && !ram) return false;
-    rgb=(uint8_t *)heap_caps_aligned_alloc(16,320*240*3,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    if (heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT) < capacity ||
+        heap_caps_get_free_size(MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT) < capacity + 2*1024*1024) return false;
+    rgb_capacity=capacity;
+    rgb=(uint8_t *)heap_caps_aligned_alloc(16,capacity,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if (!rgb) return false;
     if(type==QR){
         scanner=vision_qr_new();
         if(!scanner){engine_unload();return false;}
     }
     if (type>=FACE && type<=GESTURE) {
+        ModelAllocationScope model_allocations;
         model.reset(new dl::Model(type==FACE?totet_face:ram, fbs::MODEL_LOCATION_IN_FLASH_RODATA,
                                   0,dl::MEMORY_MANAGER_GREEDY,nullptr,false));
         if(model->get_inputs().empty()) {engine_unload();return false;}
@@ -70,7 +96,8 @@ static bool init(int type, const char *ram)
 
 bool engine_run(const selection_t *s,const char *ram,uint8_t *jpeg,int length,int width,int height,result_t *out)
 {
-    if (!init(s->type,ram)) return false;
+    if (width<=0 || width>LAN_WIDTH || height<=0 || height>LAN_HEIGHT ||
+        !init(s->type,ram,(size_t)width*height*3)) return false;
     int64_t start=esp_timer_get_time();
     jpeg_dec_config_t cfg={};
     cfg.output_type=JPEG_PIXEL_FORMAT_RGB888;
@@ -81,8 +108,8 @@ bool engine_run(const selection_t *s,const char *ram,uint8_t *jpeg,int length,in
     io.inbuf=jpeg;io.inbuf_len=length;io.outbuf=rgb;
     int required=0;
     bool ok=!jpeg_dec_parse_header(dec,&io,&info) && info.width==width && info.height==height &&
-            width<=320 && height<=240 && !jpeg_dec_get_outbuf_len(dec,&required) &&
-            required>0 && required<=320*240*3 && !jpeg_dec_process(dec,&io);
+            !jpeg_dec_get_outbuf_len(dec,&required) &&
+            required>0 && (size_t)required<=rgb_capacity && !jpeg_dec_process(dec,&io);
     jpeg_dec_close(dec);
     if(!ok) return false;
     int x=s->x*width/100,y=s->y*height/100,w=s->w*width/100,h=s->h*height/100;

@@ -1,5 +1,36 @@
 # V0.5 · Nghiệm thu trên board
 
+## 13/12/2026 · Camera Bridge
+
+Windows mở duy nhất DirectShow moniker của Jieli `4C4A:4A55` và chuyển tiếp MJPEG 352×288 nguyên gói. Bridge giữ frame mới nhất, kiểm IP MASTER và xác thực HMAC-SHA256 kèm thời gian và nonce. Ảnh truyền qua HTTP trên LAN. [Hướng dẫn vận hành](../docs/CAMERA_BRIDGE.md).
+
+- **PASS_HOST** Lượt Windows tự nhận 6/6 ảnh ở 2 FPS và 15/15 ở 5 FPS. Kiểm chữ ký, SOF 352×288, kích thước 6.874–11.437 B. Trong 158 gói nguồn, 0 gói vượt 64 KiB. Bằng chứng `.local/bridge1-webcam.json`.
+- **PASS_HARDWARE bridge1** Ghi app-only MASTER 2.510.688 B, xác minh MD5 app và các vùng được bảo vệ. MASTER lấy 40 frame, REST trả JPEG 11.463 B ở seq 3. USB Host OFF. Lượt khác, chip chạy Color Lab, Motion và QR mỗi chế độ ít nhất 3 lần. Thời gian xử lý riêng tại các frame #48, #52, #56 lần lượt 64.670, 2.224, 97.386 µs. Các mẫu đo thời gian chạy thuật toán, chưa kiểm độ chính xác. Bằng chứng trong `.local/v050-bridge1/`.
+- **FAIL bridge1 · Face** Ở hai lượt, heap nội khi tạo model còn 35.071 và 38.915 B. Điều kiện dự phòng 98.304 B khiến tác vụ lấy ảnh ghi `lan_memory` rồi xóa lựa chọn AI. Ảnh mới về khiến trạng thái chuyển lại `stream`. Bằng chứng `trace.json` và `trace2.json`.
+- **PASS_BUILD bridge2** 2.510.592 B trong slot 3.145.728 B tại 0x10000. SHA-256 ZIP `e00442d39ad0b72a06f170cbbaa9cdbbe10ac1a89cac9da023d5ccec934d4285`. Đã kiểm partition, web nhúng, 25 file model, digest rollback bridge1 và tham chiếu từ ESP-DL tới `__wrap__Znwj` trong bản liên kết cuối. Cấp phát C++ khi tạo model ưu tiên PSRAM trong tác vụ Vision. Tạm hoãn lấy frame khi tác vụ AI bận và heap dưới ngưỡng, giới hạn theo tuổi ảnh hai giây.
+- **PASS_HOST bridge2** 45 test Python, Edge smoke và hai bài native về điều kiện probe USB cùng phạm vi cấp phát theo tác vụ. Lượt build đầu dùng cache phiên bản cũ bị trình đóng gói từ chối. Đã tạo lại cấu hình CMake và xác nhận phiên bản trong app.
+
+### PASS_HARDWARE · bridge2 trên ESP32-S3 N16R8
+
+Đã xác minh bản sao gốc 16 MiB và rollback bridge1. CH343 COM20, MASTER MAC 02:00:00:00:00:00, JEDEC 184020. Ghi app-only 2.510.592 B tại 0x10000 trong 30,9 giây. MD5 đọc lại ở phiên ROM độc lập khớp app và hai vùng Flash nằm ngoài các sector vừa ghi. SHA-256 app `4ee9fa8140d0c0aa1ad5376b50132596846f87b7f657a0a088f19aa7197256f3`. Bằng chứng cục bộ ở `.local/v050-bridge2/master-verified.json`.
+
+Lượt 2 FPS, MASTER nhận 168 frame với `source=lan`, `host=0`. Endpoint preview trả ảnh JPEG 11.925 B ở frame 4. Mỗi model dưới đây đã xử lý ít nhất ba lượt. Bảng ghi một mẫu `run_us` ở lượt thứ ba, chưa gồm thời gian giải mã và hậu xử lý. Các model RAM được kiểm SHA-256, nạp qua API rồi dừng và giải phóng lần lượt. [Dữ liệu đo cục bộ](../.local/v050-bridge2/acceptance.json).
+
+| Model | Nơi lưu trên S3 | Frame kết quả | Inference (ms) | Heap nội sau khởi tạo (B) |
+|---|---|---:|---:|---:|
+| Face | Flash | 12 | 392,447 | 134.843 |
+| Person | PSRAM | 50 | 280,371 | 132.683 |
+| Cat | PSRAM | 75 | 293,681 | 134.831 |
+| Dog | PSRAM | 101 | 299,779 | 134.831 |
+| Hand | PSRAM | 125 | 346,073 | 131.803 |
+| Gesture | PSRAM | 155 | 158,380 | 140.527 |
+
+- **PASS_HARDWARE** Color Lab, Motion, QR và Blob đều có ba lượt hoàn thành. Face trả một khung ở frame 12 với điểm 0,788. Trước khi ngắt Bridge, Face chạy lại ở frame 165, thời gian inference 348,882 ms, điểm 0,920, PSRAM trống 7.125.096 B. Sau khi ngắt, `lan_offline`, `bytes=0`, `result_seq=0`, `loaded=0`, PSRAM trống 7.878.040 B.
+- **PASS_HARDWARE · Edge LIVE** Ở mục tiêu 2 FPS, canvas 352×288 cập nhật và Vision Studio hiển thị kết quả. MASTER báo 2,02 FPS ảnh và 0,63 FPS AI, 7 lượt Face, 0 lỗi LAN trước ngắt. Truy vấn trực tiếp UDP/TCP tới Hub trả hai địa chỉ ở cả hai thời điểm. Khi AI chạy đo 7,863/21,532 ms, khi Bridge dừng đo 12,403/39,715 ms. UART online ở cả hai mẫu, RTT 31 ms. [Mẫu Dashboard 2 FPS](../.local/v050-bridge2/dashboard2.json).
+- **FAIL · lượt đầu ở 5 FPS** Ảnh đạt 4,98 FPS nhưng một lỗi `lan_offline` làm dừng AI. Preview kết quả trên Edge quá thời gian chờ. Sau khi đường truyền trở lại, người dùng cần bật lại AI. [Mẫu Dashboard 5 FPS](../.local/v050-bridge2/dashboard.json).
+- **PASS_HARDWARE · thử lại 5 FPS sau chỉnh Bridge Windows** Gom header và JPEG vào cùng bộ đệm ghi, bật TCP_NODELAY. Edge hiển thị cả hai lớp ảnh, 104 frame gửi, 0 lỗi LAN trước khi chủ động ngắt. Mẫu cuối ghi 5,13 FPS đầu vào, 0,55 FPS AI và 11 lượt Face. Frame 398 có điểm 0,905. Khi AI chạy, UDP/TCP 9,222/34,338 ms, UART RTT 25 ms. Sau ngắt, UDP/TCP 13,177/30,014 ms, UART RTT 30 ms. Một lần chạy lại thành công chưa xác định nguyên nhân lỗi LAN ở lượt đầu. [Lượt sau chỉnh Bridge](../.local/v050-bridge2/dashboard5_buffered.json).
+- **UNKNOWN** Độ chính xác với các đối tượng đã gắn nhãn, độ ổn định dài hạn, nghiệm thu trực quan LED và chơi game khi mất Bridge. Các số đo trên áp dụng cho những lượt ngắn. Trong 25 mục của danh mục, sáu model ESP-DL đã chạy trên thiết bị.
+
 ## 13/12/2026 · MASTER diag2 · đối chứng cổng native
 
 | Kết quả | Quan sát thực tế |

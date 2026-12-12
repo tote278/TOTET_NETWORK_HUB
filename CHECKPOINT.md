@@ -1,5 +1,9 @@
 # V0.5 · 12/12/2026 · SLAVE AP và MASTER qr1 đã chạy trên board
 
+## 13/12/2026 · Network Camera Bridge
+
+MASTER 192.0.2.101 đang chạy `0.5.0-alpha.1-bridge2-perf-none`. Đã dùng cả hai phê duyệt app-only bridge1 và bridge2. Đã kiểm app và vùng bảo vệ trên MASTER, rollback bridge1. Ở 2 FPS với Jieli 4C4A:4A55, ESP32-S3 nhận JPEG 352×288 qua LAN, USB Host OFF. Đã chạy Face, Person, Cat, Dog, Hand, Gesture, Color Lab, Motion, QR và Blob. Edge LIVE đã hiện preview và kết quả. Dừng Bridge đưa AI về offline, DNS UDP/TCP và UART vẫn phản hồi. Lượt đầu ở 5 FPS có một lỗi LAN và AI dừng. Sau khi gom dữ liệu HTTP phía Windows, lượt thử lại 5 FPS qua được 104 frame và 11 lượt Face, 0 lỗi LAN trước khi chủ động ngắt. Ưu tiên 2 FPS. Bằng chứng ở `.local/v050-bridge2/`. [Báo cáo nghiệm thu](reports/V050_TEST_REPORT.md) · [Bridge Windows](docs/CAMERA_BRIDGE.md).
+
 ## 13/12/2026 · diag2 nạp thành công, đang chờ tín hiệu attach của webcam
 
 MASTER LIVE ở 192.0.2.101, MAC 02:00:00:00:00:00, version 0.5.0-alpha.1-diag2-perf-none. Phê duyệt diag2 đã dùng. CH343 1A86:55D3, serial REPLACE_USB_SERIAL tự dò ra COM20. Đã nạp app-only 2.412.832 B tại 0x10000, JEDEC 184020. MD5 app và các vùng trước/sau sector ghi đều khớp khi đọc lại trước boot. SHA-256 app 203edf581c254640e607cfeacb9f3ff8fc6f8798c0cdb3f98d06eb0281afb4ed. Rollback qr1 còn nguyên.

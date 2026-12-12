@@ -1504,7 +1504,7 @@ const vCatalog=[["espdet_pico_224_224_cat", 498576, "1×224×224×3", 5, "RAM_CA
 
 function clearPreview(){
   vBitmap?.close();vBitmap=null;vPhoto=null;vFrozen=false;vLast=null;
-  vId("canvas").getContext("2d").clearRect(0,0,320,240);
+  vId("canvas").getContext("2d").clearRect(0,0,vId("canvas").width,vId("canvas").height);
   for(const key of ["label","image","save"])vId(key).disabled=true;
   for(const key of ["color","detections","caption","report"])vId(key).textContent="";
   vId("freeze").textContent="Giữ ảnh";
@@ -1535,6 +1535,8 @@ function drawPreview(){
 }
 function visionErrorText(code){
   const labels={
+    camera_busy:"Dừng nguồn đang chạy rồi chọn nguồn khác.",lan_route:"Nhập IPv4 của Bridge trên cùng subnet Wi-Fi của MASTER.",
+    lan_memory:"Thiếu bộ nhớ dự phòng cho camera LAN.",lan_config:"Kiểm tra khóa ghép nối 32 ký tự và FPS.",
     usb_vbus_unconfirmed:"Cần xác nhận đã kiểm tra nguồn VBUS của cổng native.",
     usb_internal_reserve:"Heap nội dưới 153.304 B khi probe. Xem số đo trong nhật ký USB.",
     usb_psram_reserve:"PSRAM trống cần trên 6.097.152 B khi probe.",
@@ -1574,12 +1576,18 @@ function renderUsb(s){
   vId("usb-log").textContent=[boot,"Heap nội "+s.internal+" B · DMA "+s.dma_free+" B · khối DMA lớn nhất "+s.dma_largest+" B",...stages].join("\n");
 }
 function renderVision(s){
-  vId("state").textContent=({off:"Chưa bật USB",init_retry:"Khởi tạo lỗi · xem nhật ký USB rồi thử lại",descriptor_error:"Có sự kiện USB · lỗi đọc descriptor",no_uvc:"Đã nhận thiết bị USB thiếu VideoControl",waiting_usb:"Host sẵn sàng · chờ thiết bị hoàn tất enumeration",connected:"Đã nhận camera",offline:"Mất kết nối camera",stream:"Đang thu ảnh",stopped:"Đã dừng",retry_limit:"Đã dừng sau 3 lần lỗi",ai_reserve:"Dừng AI để giữ RAM",decode_failed:"Không giải mã được ảnh",open_failed:"Không mở được MJPEG",reserve:"Thiếu bộ nhớ dự phòng"}[s.state]??s.state)+" · "+vNames[s.selected]+(s.rule?" · LED bật":"");
+  vId("state").textContent=({off:"Camera đã tắt",lan_wait:"Chờ ảnh từ Bridge",lan_offline:"Bridge offline",lan_clock:"Chờ đồng bộ đồng hồ MASTER",lan_auth:"Sai khóa hoặc lệch giờ Bridge",lan_frame:"Frame MJPEG không hợp lệ",lan_route:"Bridge ngoài subnet Wi-Fi",lan_memory:"Thiếu RAM dự phòng",init_retry:"Khởi tạo lỗi · xem nhật ký USB rồi thử lại",descriptor_error:"Có sự kiện USB · lỗi đọc descriptor",no_uvc:"Đã nhận thiết bị USB thiếu VideoControl",waiting_usb:"Host sẵn sàng · chờ thiết bị hoàn tất enumeration",connected:"Đã nhận camera",offline:"Mất kết nối camera",stream:"Đang thu ảnh",stopped:"Đã dừng",retry_limit:"Đã dừng sau 3 lần lỗi",ai_reserve:"Dừng AI để giữ RAM",decode_failed:"Không giải mã được ảnh",open_failed:"Không mở được MJPEG",reserve:"Thiếu bộ nhớ dự phòng"}[s.state]??s.state)+" · "+(s.source==="lan"?"LAN":"USB")+" · "+vNames[s.selected]+(s.rule?" · LED bật":"");
   vId("fps").textContent=s.fps.toFixed(1)+" FPS · AI "+s.ai_fps.toFixed(1)+" FPS · #"+s.seq+" · bỏ "+s.drops;
   vId("color").textContent=s.rgb?"ROI · RGB "+s.rgb.join(" / ")+" · HSV "+s.hsv.join(" / ")+" · "+s.hex+" · Track "+(s.track||"—"):"";
   vId("detections").textContent=s.boxes.map(d=>d.label+(d.label==="QR"?"":" "+Math.round(100*d.score)+"%")).join(" · ");
   vId("storage").textContent="Flash · ESPDet Pico Face 224. PSRAM · "+(s.ram_model?vNames[s.ram_model]:"trống")+
     ". Đang chọn · "+vNames[s.selected]+(s.loaded?" (đã load)":"");
+  if(s.wanted && s.source && vId("source").value!==s.source){
+    vId("source").value=s.source;
+    vId("source").onchange();
+  }
+  vId("source").disabled=!!s.wanted;
+  vId("lan-start").disabled=!!s.wanted;
   vId("start").disabled=!!s.wanted||!vId("mode").value;
   vId("load").disabled=!!(s.loaded||s.busy||s.selected);
   vId("ai").disabled=!s.running;
@@ -1587,7 +1595,7 @@ function renderVision(s){
   const st=snapshot.status;
   detail("v-stats",[["Heap nội / khối lớn nhất",s.internal+" / "+s.largest+" B"],["PSRAM rảnh",s.psram+" B"],
     ["Flash app",st.flash_app_bytes+" B"],["Lỗi USB / thử lại",s.usb_errors+" / "+s.retries],
-    ["Giải mã + tiền xử lý",s.result_seq?s.pre_us+" µs":"—"],["Inference",s.result_seq?s.run_us+" µs":"—"],
+    ["Lượt AI trên S3",s.ai_runs??0],["Lỗi Bridge",(s.lan_errors??0)+(s.last_lan_error?" · "+s.last_lan_error:"")],["Heap nội trước / sau khởi tạo",s.model_heap_after?s.model_heap_before+" / "+s.model_heap_after+" B":"—"],["Giải mã + tiền xử lý",s.result_seq?s.pre_us+" µs":"—"],["Inference",s.result_seq?s.run_us+" µs":"—"],
     ["Hậu xử lý",s.result_seq?s.post_us+" µs":"—"],["Từ lúc nhận frame",s.result_seq?s.total_us+" µs":"—"],
     ["DNS",snapshot.dns?.latency_ms==null?"—":snapshot.dns.latency_ms+" ms"],["UART RTT",s.rtt==null?"—":s.rtt+" ms"],["Tác vụ AI bận",s.busy_pct.toFixed(1)+"%"],["Reset",st.reset_reason],["Lệnh LED vào hàng đợi",s.fires]]);
 }
@@ -1649,6 +1657,15 @@ function setupVision(){
     catch(e){vId("note").textContent=visionErrorText(e.message);}
     finally{vId(key).disabled=false;}
   }};
+  vId("source").onchange=()=>{
+    const lan=vId("source").value==="lan";
+    vId("lan-panel").hidden=!lan;
+    vId("otg-panel").hidden=lan;
+  };
+  bind("lan-start",async()=>{
+    await vCmd("lan_start",{ip:vId("lan-ip").value.trim(),key:vId("lan-key").value.trim(),fps:vNum("lan-fps")});
+    vId("lan-key").value="";
+  });
   bind("probe",()=>vCmd("probe",{vbus_checked:vId("check").checked}));
   bind("start",()=>{const [width,height,interval]=vId("mode").value.split(",").map(Number);return vCmd("start",{width,height,interval});});
   bind("stop",()=>vCmd("stop"));

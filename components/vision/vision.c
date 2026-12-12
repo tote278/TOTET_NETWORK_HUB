@@ -1,4 +1,5 @@
 #include "vision.h"
+#include "lan_camera.h"
 #include "engine.h"
 #include "display_master.h"
 #include "esp_timer.h"
@@ -17,6 +18,11 @@ enum { FRAME=64*1024, MODES=32, RAM_RESERVE=96*1024, EXT_RESERVE=2*1024*1024 };
 static SemaphoreHandle_t lock;
 static usb_host_client_handle_t client;
 static usb_device_handle_t device;
+static lan_camera_t bridge;
+static bool lan_active, lan_stop, usb_stream;
+static unsigned lan_failures, lan_pauses;
+static const char *last_lan_error;
+static unsigned model_heap_before, model_heap_after;
 static atomic_uint dropped, errors;
 static atomic_bool broken;
 static struct {
@@ -76,7 +82,8 @@ static void device_event(const usb_host_client_event_msg_t *event,void *ctx){
         if(device!=event->dev_gone.dev_hdl)return;
         LOCK();
         usb_log_locked("device_gone",ESP_OK,v.addr);
-        v.addr=v.mode_addr=v.count=0;v.tries=0;v.state="offline";invalidate();
+        v.addr=v.mode_addr=v.count=0;
+        if(!lan_active){v.tries=0;v.state="offline";invalidate();}
         v.product[0]=v.manufacturer[0]=0;v.vid=v.pid=v.usb=v.uvc=v.ma=0;
         UNLOCK();
         usb_host_device_close(client,device);device=NULL;
@@ -96,7 +103,7 @@ static void device_event(const usb_host_client_event_msg_t *event,void *ctx){
     if(error!=ESP_OK){
         LOCK();
         usb_log_locked("descriptor_read",error,addr);
-        v.state="descriptor_error";
+        if(!lan_active)v.state="descriptor_error";
         UNLOCK();
         errors++;
         usb_host_device_close(client,device);
@@ -118,8 +125,9 @@ static void device_event(const usb_host_client_event_msg_t *event,void *ctx){
     v.usb=info.speed==USB_SPEED_FULL?12:0;
     copy_usb(v.manufacturer,sizeof(v.manufacturer),info.str_desc_manufacturer);
     copy_usb(v.product,sizeof(v.product),info.str_desc_product);
-    v.state=uvc?"connected":"no_uvc";
-    usb_log_locked(v.state,ESP_OK,addr);
+    const char *kind=uvc?"connected":"no_uvc";
+    if(!lan_active)v.state=kind;
+    usb_log_locked(kind,ESP_OK,addr);
     UNLOCK();
 }
 static void uvc_event(const uvc_host_driver_event_data_t *event,void *ctx){
@@ -228,8 +236,10 @@ static void camera_task(void *unused){
             usb_log_locked(!attached?"port_no_attach":enabled?"port_enabled":"port_attach",ESP_OK,link);
             previous_link=link;
         }
+        if(lan_active){UNLOCK();continue;}
         if(stream && (!v.wanted || !v.running || broken || !budget(0) ||
                    now()-(v.bytes?v.timestamp:v.started)>4000000)){
+            v.opening=true;
             bool backoff=v.wanted && v.addr;
             invalidate();
             if(backoff){v.tries++;v.state="retry";retry=now()+(500000LL<<v.tries);}
@@ -237,6 +247,7 @@ static void camera_task(void *unused){
             UNLOCK();
             if(!broken)uvc_host_stream_stop(stream);
             uvc_host_stream_close(stream);stream=NULL;broken=false;
+            LOCK();v.opening=false;usb_stream=false;UNLOCK();
             continue;
         }
         if(!v.wanted && !v.ai_busy && v.latest){
@@ -270,9 +281,78 @@ static void camera_task(void *unused){
         if(err && stream){uvc_host_stream_close(stream);stream=NULL;}
         LOCK();v.opening=false;
         if(err){usb_log_locked("stream_open_start",err,v.tries+1);errors++;v.tries++;v.state="open_failed";retry=now()+(500000LL<<v.tries);}
-        else {v.state="stream";v.started=now();v.frames=v.ai_runs=0;v.running=true;}
+        else {usb_stream=true;v.state="stream";v.started=now();v.frames=v.ai_runs=0;v.running=true;}
         UNLOCK();
     }
+}
+
+// One producer owns ingress. Only the newest complete frame is published.
+static void network_task(void *unused)
+{
+    uint8_t *incoming = unused;
+    for (;;) {
+        LOCK();
+        bool stop = lan_stop;
+        unsigned fps = bridge.fps;
+        UNLOCK();
+        if (stop) break;
+        int64_t start = now();
+        size_t length = 0;
+        // Never allocate an HTTP client below reserve. Model setup can briefly
+        // occupy internal memory. Keep the current frame only while it is fresh.
+        bool ready = budget(0);
+        if (!ready) {
+            LOCK();
+            bool pause = v.running && v.ai_busy && now()-v.timestamp < 2000000;
+            if (pause) lan_pauses++;
+            UNLOCK();
+            if (pause) {
+                vTaskDelay(pdMS_TO_TICKS(50));
+                continue;
+            }
+        }
+        const char *error = ready ? lan_camera_read(&bridge,incoming,&length) : "lan_memory";
+        LOCK();
+        if (!lan_stop && length && !error) {
+            if (!v.running) { v.started=now(); v.frames=0; v.running=true; }
+            uint8_t *old=v.latest;
+            v.latest=incoming;
+            incoming=old;
+            v.timestamp=now();
+            v.bytes=length;
+            v.frames++;
+            v.seq++;
+            if (!v.failures && strcmp(v.state,"ai_reserve")) v.state="stream";
+        } else if (!lan_stop && (error || !v.running || now()-v.timestamp>2000000)) {
+            if (error) {
+                lan_failures++;
+                last_lan_error=error;
+            }
+            if (v.running) {
+                invalidate();
+                v.selection.type=NONE;
+                v.led=false;
+            }
+            v.state=error ? error : "lan_wait";
+        }
+        UNLOCK();
+        int64_t wait=(error ? 750000 : 1000000/fps)-(now()-start);
+        vTaskDelay(wait>10000 ? pdMS_TO_TICKS(wait/1000) : 1);
+    }
+    free(incoming);
+    for (;;) {
+        LOCK();
+        if (!v.ai_busy) break;
+        UNLOCK();
+        vTaskDelay(pdMS_TO_TICKS(25));
+    }
+    free(v.latest);free(v.work);free(v.matched);
+    v.latest=v.work=v.matched=NULL;
+    memset(&bridge,0,sizeof(bridge));
+    lan_active=false;
+    v.state=v.host ? (v.addr ? "connected" : "waiting_usb") : NULL;
+    UNLOCK();
+    vTaskDelete(NULL);
 }
 
 static unsigned dwell_ms=900,cooldown_ms=5000,action,gesture_id,art;
@@ -322,6 +402,8 @@ static void infer_task(void *unused){
         if(!budget(v.ai_loaded?0:3*1024*1024) || (!v.ai_loaded && heap_caps_get_largest_free_block(VISION_EXT)<1800000)){
             v.state="ai_reserve";v.led=false;v.selection.type=NONE;clear_result();UNLOCK();continue;
         }
+        bool loading = !v.ai_loaded;
+        if (loading) model_heap_before=heap_caps_get_free_size(IR);
         v.ai_busy=true;rev=v.revision;last=v.seq;
         result_t r={.seq=last};
         selection_t cfg=v.selection;
@@ -334,6 +416,7 @@ static void infer_task(void *unused){
         if(!ok)engine_unload();
         r.total=now()-timestamp;
         LOCK();
+        if (loading) model_heap_after=heap_caps_get_free_size(IR);
         v.ai_busy=false;v.ai_loaded=ok;
         if(!ok){v.failures++;if(v.failures>=3){v.selection.type=NONE;v.led=false;v.state="decode_failed";clear_result();}}
         if(ok && v.running && v.revision==rev){
@@ -353,6 +436,40 @@ static int integer(const cJSON *obj,const char *key,int low,int high){
        value->valueint<low || value->valueint>high)return -1;
     return value->valueint;
 }
+static const char *network_start(const cJSON *b)
+{
+    const char *ip=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(b,"ip"));
+    const char *key=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(b,"key"));
+    int fps=integer(b,"fps",2,5);
+    if (lan_active || usb_stream || v.opening || v.running || v.wanted || v.ai_busy ||
+        (v.state && !strcmp(v.state,"starting"))) return "camera_busy";
+    if (!ip || strlen(ip)>=sizeof(bridge.ip) || !lan_camera_peer(ip)) return "lan_route";
+    if (!key || strlen(key)!=32 || strspn(key,"0123456789abcdef")!=32 || fps<2) return "lan_config";
+    if (!budget(4*FRAME) || heap_caps_get_largest_free_block(VISION_EXT)<FRAME ||
+        heap_caps_get_free_size(IR)<RAM_RESERVE+16384) return "lan_memory";
+    if (!v.latest) v.latest=heap_caps_malloc(FRAME,VISION_EXT);
+    if (!v.matched) v.matched=heap_caps_malloc(FRAME,VISION_EXT);
+    if (!v.work) v.work=heap_caps_malloc(FRAME,VISION_EXT);
+    uint8_t *incoming=heap_caps_malloc(FRAME,VISION_EXT);
+    strcpy(bridge.ip,ip);
+    strcpy(bridge.key,key);
+    bridge.fps=fps;
+    if (!incoming || !v.latest || !v.work || !v.matched ||
+        xTaskCreatePinnedToCore(network_task,"camera_lan",6144,incoming,2,NULL,1)!=pdPASS) {
+        free(incoming);free(v.latest);free(v.work);free(v.matched);
+        v.latest=v.work=v.matched=NULL;
+        memset(&bridge,0,sizeof(bridge));
+        return "lan_memory";
+    }
+    lan_active=true;lan_stop=false;lan_failures=lan_pauses=0;
+    last_lan_error=NULL;
+    model_heap_before=model_heap_after=0;
+    v.width=LAN_WIDTH;v.height=LAN_HEIGHT;
+    v.failures=0;v.wanted=true;v.state="lan_wait";
+    clear_result();
+    return NULL;
+}
+
 bool vision_init(void){
     if(!lock)lock=xSemaphoreCreateMutex();
     return lock!=NULL;
@@ -391,7 +508,8 @@ static const char *probe_locked(const cJSON *body){
 static bool command(const cJSON *b,const char *op){
     if(!strcmp(op,"stop")){
         v.selection.type=NONE;v.wanted=false;v.led=false;v.tries=0;invalidate();
-        if(v.host)v.state="stopped";
+        if(lan_active)lan_stop=true;
+        if(v.host || lan_active)v.state="stopped";
         return true;
     }
     if(!strcmp(op,"start")){
@@ -442,7 +560,9 @@ const char *vision_command(const cJSON *body){
     if(!op)return "vision_missing_command";
     LOCK();
     const char *reason=NULL;
-    if(!strcmp(op,"probe"))reason=probe_locked(body);
+    if(!strcmp(op,"lan_start"))reason=network_start(body);
+    else if(lan_active && (!strcmp(op,"probe") || !strcmp(op,"start")))reason="camera_busy";
+    else if(!strcmp(op,"probe"))reason=probe_locked(body);
     else if(!strcmp(op,"start") && !v.addr)reason=v.host?"usb_no_descriptor":"usb_host_off";
     else if(!strcmp(op,"start") && !v.uvc)reason="usb_no_uvc";
     else if(!strcmp(op,"start") && (v.wanted || v.running || v.opening))reason="usb_stream_busy";
@@ -518,6 +638,11 @@ cJSON *vision_status(bool modes){
     LOCK();
 #define NUM(k,x) cJSON_AddNumberToObject(o,k,(double)(x))
     cJSON_AddStringToObject(o,"state",v.state?v.state:"off");
+    cJSON_AddStringToObject(o,"source",lan_active?"lan":"usb");
+    NUM("lan_errors",lan_failures);NUM("ai_runs",v.ai_runs);
+    NUM("lan_pauses",lan_pauses);
+    NUM("model_heap_before",model_heap_before);NUM("model_heap_after",model_heap_after);
+    cJSON_AddStringToObject(o,"last_lan_error",last_lan_error ? last_lan_error : "");
     cJSON_AddStringToObject(o,"manufacturer",v.manufacturer);
     cJSON_AddStringToObject(o,"product",v.product);
     NUM("host",v.host);NUM("wanted",v.wanted);NUM("running",v.running);NUM("connected",v.addr);
@@ -527,8 +652,8 @@ cJSON *vision_status(bool modes){
     NUM("ram_model",v.model_id);NUM("selected",v.selection.type);NUM("loaded",v.ai_loaded);NUM("busy",v.ai_busy);
     NUM("rule",v.led);NUM("fires",fires);NUM("internal",heap_caps_get_free_size(IR));NUM("largest",heap_caps_get_largest_free_block(IR));
     NUM("psram",heap_caps_get_free_size(VISION_EXT));
-    double dt=v.running?(now()-v.started)/1e6:0;
-    NUM("fps",dt>0?v.frames/dt:0);double adt=v.last_ai?(now()-v.ai_begin)/1e6:0;
+    double dt=v.running?(v.timestamp-v.started)/1e6:0;
+    NUM("fps",dt>0 && v.frames>1?(v.frames-1)/dt:0);double adt=v.last_ai?(now()-v.ai_begin)/1e6:0;
     NUM("ai_fps",adt>0?v.ai_runs/adt:0);NUM("busy_pct",adt>0?v.busy_us/(adt*10000):0);
     result_t *r=&v.result;
     NUM("result_seq",r->seq);NUM("pre_us",r->pre);NUM("run_us",r->run);NUM("post_us",r->post);

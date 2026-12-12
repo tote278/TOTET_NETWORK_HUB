@@ -25,6 +25,18 @@ def package():
         with ZipFile(old) as prior:
             rollback = digest(prior.read("firmware.bin"))
         check(rollback == "ec0102d18805d9d86a5e53744f1bd5291ceafeaf6f9ac8b2be4bafaa33711d67", "qr1 rollback app")
+    if version == "0.5.0-alpha.1-bridge1":
+        previous = release / "totet-0.5.0-alpha.1-diag2-n16r8-perf-none-app-only.zip"
+        check(digest(previous.read_bytes()) == "90c852e1c0525cd12fcf3e4e01619a435a5a7a22b8965dca89e597f6fe4aa68e", "diag2 rollback ZIP")
+        with ZipFile(previous) as prior:
+            rollback = digest(prior.read("firmware.bin"))
+        check(rollback == "203edf581c254640e607cfeacb9f3ff8fc6f8798c0cdb3f98d06eb0281afb4ed", "diag2 rollback app")
+    if version == "0.5.0-alpha.1-bridge2":
+        previous = release / "totet-0.5.0-alpha.1-bridge1-n16r8-perf-none-app-only.zip"
+        check(digest(previous.read_bytes()) == "e8774e55e526a5ecd95fdbf5100eef31fe9d3b82f8dffd044dd5afea0e65cf45", "bridge1 rollback ZIP")
+        with ZipFile(previous) as prior:
+            rollback = digest(prior.read("firmware.bin"))
+        check(rollback == "658e41bdc44920a4a091b7548b68ac7f298e013bd08a4193c0d17ca0612a1568", "bridge1 rollback app")
     check(partition==(build/"partitions.bin").read_bytes(),"partition changed")
     info=verify(build,profile,version+"-perf-none")
     app=(build/"firmware.bin").read_bytes()

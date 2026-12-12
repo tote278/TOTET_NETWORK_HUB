@@ -67,15 +67,23 @@
               <p id="v-caption"></p><p id="v-color"></p><div id="v-detections"></div>
             </div>
             <div data-studio="camera">
-              <h3>Webcam USB · Full-Speed</h3>
+              <fieldset class="v-live settings-form" disabled><label>Nguồn camera<select id="v-source"><option value="usb">USB trực tiếp</option><option value="lan">Network Camera · Windows Bridge</option></select></label></fieldset>
+              <div id="v-lan-panel" hidden><fieldset class="settings-form v-live" disabled>
+                <label>IPv4 của Camera Bridge<input id="v-lan-ip" inputmode="decimal" placeholder="192.168.1.x"></label>
+                <label>Khóa ghép nối từ Bridge<input id="v-lan-key" type="password" autocomplete="off" maxlength="32"></label>
+                <label>FPS lấy ảnh<select id="v-lan-fps"><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+                <button id="v-lan-start">Kết nối MJPEG 352×288</button>
+              </fieldset></div>
+              <div id="v-otg-panel"><h3>Webcam USB · Full-Speed</h3>
               <p>Chỉ kết nối sau khi đã kiểm tra vai trò Host, nguồn VBUS, giới hạn dòng và bảo vệ dòng ngược trên board.</p>
               <fieldset class="settings-form v-live" disabled>
                 <label><input type="checkbox" id="v-check"> Đã xác minh điện và cổng OTG</label>
                 <button id="v-probe">Khởi tạo USB</button>
                 <label>MJPEG · tối đa 15 FPS<select id="v-mode"></select></label>
-                <div class="inline-form"><button id="v-start">Bật camera</button><button class="outline" id="v-stop">Dừng camera và AI</button></div>
+                <div class="inline-form"><button id="v-start">Bật camera</button></div>
               </fieldset>
-              <p id="v-usb"></p><details open><summary>Nhật ký USB Host</summary><pre id="v-usb-log"></pre></details><details><summary>Thông số USB và chế độ hình ảnh</summary><pre id="v-desc"></pre></details>
+              <p id="v-usb"></p><details open><summary>Nhật ký USB Host</summary><pre id="v-usb-log"></pre></details><details><summary>Thông số USB và chế độ hình ảnh</summary><pre id="v-desc"></pre></details></div>
+              <fieldset class="v-live" disabled><button class="outline" id="v-stop">Dừng camera và AI</button></fieldset>
             </div>
             <div data-studio="vision">
               <fieldset class="settings-form v-live" disabled>
