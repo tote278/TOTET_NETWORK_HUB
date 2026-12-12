@@ -1,5 +1,13 @@
 # V0.5 · 12/12/2026 · SLAVE AP và MASTER qr1 đã chạy trên board
 
+## 13/12/2026 · diag2 nạp thành công, đang chờ tín hiệu attach của webcam
+
+MASTER LIVE ở 192.0.2.101, MAC 02:00:00:00:00:00, version 0.5.0-alpha.1-diag2-perf-none. Phê duyệt diag2 đã dùng. CH343 1A86:55D3, serial REPLACE_USB_SERIAL tự dò ra COM20. Đã nạp app-only 2.412.832 B tại 0x10000, JEDEC 184020. MD5 app và các vùng trước/sau sector ghi đều khớp khi đọc lại trước boot. SHA-256 app 203edf581c254640e607cfeacb9f3ff8fc6f8798c0cdb3f98d06eb0281afb4ed. Rollback qr1 còn nguyên.
+
+- **PASS_HARDWARE** Probe đã xác nhận điều kiện điện trả HTTP 200. Khởi tạo internal PHY, tác vụ host, USB client và driver UVC đều ESP_OK. Upstream tự chuyển online qua 192.0.2.1, 25 ms, nguồn mẫu probe, tổng truy vấn client 0.
+- **FAIL_HARDWARE nhận webcam trong lượt thử.** Người dùng xác nhận webcam và adapter đã cắm native. Nhật ký root port ghi port_no_attach, connected=0, vid=pid=0, modes rỗng, seq=0 qua các lần đọc. Đây là bit prtconnsts lấy mẫu từ phần cứng mỗi khoảng 50 ms. COM20 thụ động 115200 trong 22 s trả 0 byte. Nguyên nhân điện hoặc đường dữ liệu còn UNKNOWN. Cuối lượt heap nội 136.947 B, DMA rảnh 128.283 B, khối DMA lớn nhất 57.344 B, PSRAM 8.137.860 B. Chưa đo VBUS tại webcam khi có tải.
+- **BLOCKED** Chờ phép đo VBUS dưới tải hoặc thiết bị USB Full-Speed tiêu thụ ít điện làm đối chứng trên cùng đường native. USB Host tiếp tục chờ hot-plug. Chưa thể nghiệm thu mode Full-Speed, JPEG, Face hay DNS dưới tải AI. Không cần nạp lại diag2 để lấy log. Bằng chứng cục bộ .local/v050-diag2/master-verified.json, live-usb.json, attach-followup.json, uart-camera.json.
+
 ## 13/12/2026 · cổng native được Windows nhận ở COM25
 
 Windows PnP nhận USB Serial Device COM25 với 303A:1001 MI_00, driver usbser, thiết bị cha có serial 02:00:00:00:00:00 và interface MI_02 USB JTAG/serial debug unit. MAC khớp MASTER tại 192.0.2.101. CH343 1A86:55D3 serial REPLACE_USB_SERIAL báo Present=False. Khi đọc REST cùng lượt, qr1 báo host=0, state=off, không có descriptor. Chờ đường laptop → CH343 và đường native OTG → webcam để kiểm attach và Full-Speed. Thủ tục nạp cục bộ .local/v050-diag2/flash.py đã chọn CH343 theo VID/PID và serial động, tiếp tục kiểm MAC/chip/Flash và partition trước ghi. Kiểm offline PASS. Quyền nạp app-only diag2 vẫn áp dụng khi đúng CH343 xuất hiện.

@@ -12,6 +12,8 @@ UART ứng dụng 3,3 V TTL, 115200 8N1. Mỗi board dùng USB riêng và chia s
 
 ## Phần cứng V0.5 · 12/12/2026
 
+Nhận diện hai cổng MASTER bằng Hardware ID trên laptop. Cổng nạp UART dùng CH343 `1A86:55D3`, serial `REPLACE_USB_SERIAL`. Cổng native cho thấy `303A:1001` (USB Serial/JTAG, serial trùng MAC MASTER) khi board ở vai trò USB device. Dùng cổng native với đầu OTG để thử webcam trong chế độ host. Số COM do Windows cấp có thể thay đổi. Vị trí trái/phải phụ thuộc cách cầm board.
+
 MASTER có hai cổng Type-C, CH343 COM20, anten rời, mạch mở rộng GPIO, Flash 16 MiB và PSRAM 8 MiB. Đã đo 5 V ở jack ngoài theo người dùng. **UNKNOWN** VBUS native, giới hạn dòng và đường cấp nguồn webcam. [Quy trình USB](USB_CAMERA_GUIDE.md). Không gán chức năng khác cho GPIO19/20 của MASTER. GPIO19 của keypad thuộc SLAVE riêng.
 
 | Board | Chân | Quyền sử dụng trong candidate |
