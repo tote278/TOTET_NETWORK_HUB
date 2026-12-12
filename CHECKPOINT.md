@@ -1,5 +1,14 @@
 # V0.5 · 12/12/2026 · SLAVE AP và MASTER qr1 đã chạy trên board
 
+**Webcam trên Windows (12/12/2026).** USB Camera Jieli Technology `4C4A:4A55`, usbvideo, USB 2.00, UVC 1.00. Qua đầu chuyển của người dùng, hub Windows xác nhận kết nối High-Speed, configuration 1, 4 interface, bus-powered, bMaxPower 200 tương ứng 400 mA. Config descriptor 652 B ở `.local/v050-live/usb4c4a-2.bin`. Endpoint video IN 0x84 isochronous, alt 1, wMaxPacketSize 0x13ff, bInterval 1.
+
+| VideoStreaming đã đọc trên laptop | Kích thước | FPS công bố |
+|---|---|---|
+| MJPEG | 1920×1080, 1280×720, 640×480, 640×360, 352×288 | 30 và 25 ở mỗi kích thước |
+| YUY2 | 640×480, 640×360, 352×288, 320×240 | 30 ở mỗi kích thước |
+
+**Không có mode High-Speed khớp qr1.** Firmware yêu cầu Full-Speed, MJPEG 160×120 hoặc 320×240, 1–15 FPS. 320×240 trong still-image descriptor thuộc nhóm MJPEG là kích thước chụp tĩnh. GET_DESCRIPTOR cho Device Qualifier và Other-Speed Configuration qua hub Windows cùng trả lỗi 31. Do đó bảng mode Full-Speed còn UNKNOWN. Chỉ cân nhắc sửa sau khi có descriptor ở 12 Mbit/s. VBUS của MASTER còn UNKNOWN. Phiên này chỉ đọc webcam trên laptop.
+
 **20:03 · Kiểm qua LAN sau khi dùng nguồn ngoài.** Người dùng đã rút webcam để đo VBUS tại cổng native. USB Host và AI OFF. Tiếp tục từ [đo điện áp](docs/USB_CAMERA_GUIDE.md), sau đó đọc lại heap ngay trước probe.
 
 - **PASS_HARDWARE DNS** Uptime 71 s, tổng 0, upstream unknown và latency null. Chặn a8.net tại chỗ vẫn unknown. Chuyển tiếp Wikipedia UDP và YouTube TCP thành công, Query Log lần lượt 21 và 9 ms, upstream online 192.0.2.1. a8.net qua router có 2 đáp án, qua Hub UDP/TCP đều NXDOMAIN. Blocklist compact 6.005 active và persistent, pause 0.
