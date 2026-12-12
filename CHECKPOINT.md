@@ -1,5 +1,9 @@
 # V0.5 · 12/12/2026 · SLAVE AP và MASTER qr1 đã chạy trên board
 
+## 13/12/2026 · cổng native được Windows nhận ở COM25
+
+Windows PnP nhận USB Serial Device COM25 với 303A:1001 MI_00, driver usbser, thiết bị cha có serial 02:00:00:00:00:00 và interface MI_02 USB JTAG/serial debug unit. MAC khớp MASTER tại 192.0.2.101. CH343 1A86:55D3 serial REPLACE_USB_SERIAL báo Present=False. Khi đọc REST cùng lượt, qr1 báo host=0, state=off, không có descriptor. Chờ đường laptop → CH343 và đường native OTG → webcam để kiểm attach và Full-Speed. Thủ tục nạp cục bộ .local/v050-diag2/flash.py đã chọn CH343 theo VID/PID và serial động, tiếp tục kiểm MAC/chip/Flash và partition trước ghi. Kiểm offline PASS. Quyền nạp app-only diag2 vẫn áp dụng khi đúng CH343 xuất hiện.
+
 ## MASTER diag2 · probe thực tế và điều kiện nạp
 
 MASTER qr1 tại **192.0.2.101**, xác nhận mDNS, REST và MAC 02:00:00:00:00:00. IP cũ .109 đang thuộc MAC khác. Người dùng xác nhận đã kiểm tra điều kiện điện và cho phép probe với native OTG và CH343. Điện áp/dòng cụ thể chưa được ghi nhận qua phần mềm.
