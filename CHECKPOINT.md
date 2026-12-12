@@ -1,11 +1,12 @@
-# V0.5 · 12/12/2026 · candidate MASTER qr1 và SLAVE AP
+# V0.5 · 12/12/2026 · SLAVE AP và MASTER qr1 đã chạy trên board
 
-**Chưa nạp.** MASTER COM20 đang chạy V0.4 time.1 ở 192.0.2.109, SLAVE COM10 alpha.2 AP RAM theo lần xác minh trước. Giữ Windows Automatic DHCP. Không tự flash, reset, đổi partition, nguồn, GPIO, Wi-Fi, DNS. Giữ backup và release cũ ngoài Git. [Báo cáo, rollback và hash](reports/V050_TEST_REPORT.md).
+**Đang chờ thao tác vật lý.** Người dùng chưa thể rút cáp nạp CH343. Giữ webcam rời, USB Host, camera và AI OFF. Giữ Windows Automatic DHCP, Wi-Fi, GPIO, nguồn, partition và NVS. Không nạp hoặc reset lại. [Dashboard LIVE](http://192.0.2.109/) · [bằng chứng và rollback](reports/V050_TEST_REPORT.md).
 
-- **PASS_BUILD / PASS_HOST** MASTER 0.5.0-alpha.1-qr1-perf-none 2.409.536 B. SLAVE 0.5.0-alpha.1 AP 856.768 B. Chỉ dùng ZIP app-only 0x10000. Loại MASTER trước qr1. Regression 41 Python, 21 nhóm native, Edge. Fixture bổ sung 26 JPEG, sáu hợp đồng output và QR sau sửa UBSan.
-- **Phần cứng hiện tại** HW-479 và TCS3200/GY-31 đã tháo. Hai buzzer không dùng. SLAVE V0.5 vô hiệu TCS3200 kể cả NVS cũ, giải phóng 5/26/36, giữ joystick, DHT11, keypad, Matrix và AP. [Chân](docs/PINOUT.md).
-- **Vision** camera và AI mặc định OFF. Xử lý trực tiếp trên S3, Color Lab RGB/HSV/HEX và track theo ROI. [25 model](docs/AI_MODEL_CATALOG.md), Face nhúng, năm model cho RAM. Không ghi hình, gửi cloud hay chạy AI trên laptop. [Hướng dẫn](docs/VISION_STUDIO_GUIDE.md).
-- **UNKNOWN / BLOCKED** USB role, VBUS và dòng webcam. Chờ duyệt từng gói, sau đó [nghiệm thu lần lượt](docs/USB_CAMERA_GUIDE.md). Cáp CH343 và webcam không cần cắm cùng lúc. Chưa có bằng chứng LIVE V0.5. Người dùng sẽ kiểm tra cổng sau khi có candidate.
+- **PASS_HOST** Trên source sạch `8a394a4` sau sửa QR, đã chạy xong 41 test Python, 21 nhóm native, Edge, 26 JPEG, sáu hợp đồng output và sanitizer cho QR. Không cần lặp hoặc tải lại model.
+- **PASS_HARDWARE** Đã đối chiếu SHA-256, USB, MAC, JEDEC, backup, app cũ, bảng phân vùng và nạp app-only tại `0x10000` theo thứ tự SLAVE COM10 `0.5.0-alpha.1` AP rồi MASTER COM20 `0.5.0-alpha.1-qr1-perf-none`. Đọc lại digest app và các vùng bảo vệ đều khớp trước khi boot. Quyền nạp hai gói đã dùng xong.
+- **PASS_HARDWARE** Dashboard LIVE, DNS UDP/TCP trực tiếp và 6.005 domain còn active. UART, giờ UTC+7, DHT11, joystick tại tâm, menu, 9 game, tạm dừng và tiếp tục Loop, Automation nhiệt độ qua UART. Đã thoát game và khôi phục rule OFF. Keypad kiểm mức chờ. AP RAM đang tắt. HW-479, TCS3200 và buzzer không dùng. [Pinout](docs/PINOUT.md).
+- **PASS_HARDWARE lưu model** Hai lượt Person → Hand và Gesture → Cat → Dog, mỗi lượt giải phóng về 8.140.336 B PSRAM trống. Face 224 nằm trong Flash. Năm model RAM cần nạp lại sau mất nguồn. Chưa chạy suy luận. [Số đo](reports/V050_AI_BENCHMARK.md).
+- **UNKNOWN / BLOCKED** Chưa xác minh VBUS, vai trò host, dòng webcam và bảo vệ dòng ngược. Khi người dùng sẵn sàng, tiếp tục [bước 2–3 trong hướng dẫn USB](docs/USB_CAMERA_GUIDE.md). Sau khi xác nhận đã tháo CH343 và đủ điều kiện điện, đọc descriptor thực từ `vision/usb`, kiểm MJPEG và JPEG thật trên [Camera Studio](http://192.0.2.109/#camera) trước khi thử AI. Không bật `vbus_checked` thay người dùng khi chưa có xác nhận. Không dùng laptop suy luận.
 
 # Checkpoint · 11/12/2026 · V0.4 alpha.2
 
