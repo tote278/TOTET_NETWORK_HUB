@@ -1,4 +1,17 @@
-# V0.5 · Nghiệm thu trên board · 12/12/2026
+# V0.5 · Nghiệm thu trên board
+
+## 13/12/2026 · MASTER diag2 · đối chứng cổng native
+
+| Kết quả | Quan sát thực tế |
+|---|---|
+| PASS_HARDWARE | REST probe trả HTTP 200. Khởi tạo host với PHY nội, tác vụ host, USB client và UVC đều trả ESP_OK. |
+| FAIL_HARDWARE | Webcam và chuột có dây lần lượt dùng cùng đầu OTG. Cả hai lần host đều báo `port_no_attach`, chưa có descriptor. |
+| UNKNOWN | Chưa đo được VBUS tại thiết bị khi có tải. Log chưa phân biệt được nguyên nhân nằm ở nguồn, vai trò cổng hay đường tín hiệu. |
+| BLOCKED | Chưa có tốc độ bus, mode MJPEG hoặc frame trên MASTER để nghiệm thu camera và Face Detection. |
+
+Mẫu chuột nằm tại `.local/v050-diag2/mouse-control.json`. [Checkpoint và bằng chứng lượt webcam](../CHECKPOINT.md).
+
+## 12/12/2026 · SLAVE AP và MASTER qr1
 
 **Đã nạp SLAVE AP và MASTER qr1.** Phiên này giữ Windows dùng DNS qua DHCP. Camera, USB Host và AI đều OFF. Bằng chứng cục bộ nằm trong `.local/v050-live/`. Không đưa thư mục đó, bản sao Flash, mật khẩu hoặc session vào Git.
 

@@ -6,7 +6,9 @@ MASTER LIVE ở 192.0.2.101, MAC 02:00:00:00:00:00, version 0.5.0-alpha.1-diag2-
 
 - **PASS_HARDWARE** Probe đã xác nhận điều kiện điện trả HTTP 200. Khởi tạo internal PHY, tác vụ host, USB client và driver UVC đều ESP_OK. Upstream tự chuyển online qua 192.0.2.1, 25 ms, nguồn mẫu probe, tổng truy vấn client 0.
 - **FAIL_HARDWARE nhận webcam trong lượt thử.** Người dùng xác nhận webcam và adapter đã cắm native. Nhật ký root port ghi port_no_attach, connected=0, vid=pid=0, modes rỗng, seq=0 qua các lần đọc. Đây là bit prtconnsts lấy mẫu từ phần cứng mỗi khoảng 50 ms. COM20 thụ động 115200 trong 22 s trả 0 byte. Nguyên nhân điện hoặc đường dữ liệu còn UNKNOWN. Cuối lượt heap nội 136.947 B, DMA rảnh 128.283 B, khối DMA lớn nhất 57.344 B, PSRAM 8.137.860 B. Chưa đo VBUS tại webcam khi có tải.
-- **BLOCKED** Chờ phép đo VBUS dưới tải hoặc thiết bị USB Full-Speed tiêu thụ ít điện làm đối chứng trên cùng đường native. USB Host tiếp tục chờ hot-plug. Chưa thể nghiệm thu mode Full-Speed, JPEG, Face hay DNS dưới tải AI. Không cần nạp lại diag2 để lấy log. Bằng chứng cục bộ .local/v050-diag2/master-verified.json, live-usb.json, attach-followup.json, uart-camera.json.
+- **FAIL_HARDWARE với chuột đối chứng.** Người dùng thay webcam bằng chuột USB có dây trên cùng đầu OTG. Host tiếp tục chạy. Nhật ký vẫn dừng ở `port_no_attach`, `connected=0`, chưa có VID/PID. DMA rảnh 128.315 B, khối DMA lớn nhất 57.344 B. Bằng chứng cục bộ trong `.local/v050-diag2/` gồm `mouse-control.json`, `live-usb.json`, `attach-followup.json`, `uart-camera.json` và `master-verified.json`.
+- **UNKNOWN** Nguyên nhân cổng không báo attach. Chưa có số đo VBUS phía thiết bị khi có tải. Bước tiếp theo là đối chiếu mã PCB hoặc ảnh hai mặt của board và mạch mở rộng với sơ đồ đúng phiên bản để xác định cách cấp VBUS và đấu cổng native ở vai trò host.
+- **BLOCKED** Descriptor Full-Speed, MJPEG 352×288, frame thật và Face Detection chờ cổng nhận thiết bị.
 
 ## 13/12/2026 · cổng native được Windows nhận ở COM25
 
