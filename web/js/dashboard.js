@@ -1533,6 +1533,21 @@ function drawPreview(){
     g.fillStyle="#fff";g.fillText(label,a+2,Math.max(10,b-2));
   }
 }
+function visionErrorText(code){
+  const labels={
+    usb_vbus_unconfirmed:"Cần xác nhận đã kiểm tra nguồn VBUS của cổng native.",
+    usb_internal_reserve:"Heap nội dưới 153.304 B khi probe. Xem số đo trong nhật ký USB.",
+    usb_psram_reserve:"PSRAM trống cần trên 6.097.152 B khi probe.",
+    usb_mode_alloc:"Cấp phát bảng chế độ trong PSRAM thất bại.",
+    usb_task_alloc:"Cấp phát tác vụ camera thất bại. Xem khối heap nội trong nhật ký.",
+    usb_starting:"USB Host đang khởi tạo.", usb_init_failed:"Khởi tạo USB lỗi. Xem bước và mã ESP trong nhật ký.",
+    usb_host_off:"Hãy khởi tạo USB Host trước.",usb_no_descriptor:"Host đang chờ descriptor. Xem tín hiệu attach trong nhật ký.",
+    usb_no_uvc:"Đã nhận USB nhưng descriptor thiếu VideoControl.",usb_mode_unsupported:"Chế độ MJPEG hoặc khoảng frame không được hỗ trợ.",
+    usb_stream_busy:"Stream đang mở hoặc đang chạy.",vision_unavailable:"Module Vision khởi tạo thất bại.",
+    vision_disabled:"Profile firmware này không có Vision.",vision_rejected:"Kiểm tra trạng thái AI, model và ROI."
+  };
+  return labels[code] ? labels[code]+" ["+code+"]" : code;
+}
 function renderUsb(s){
   vDevice=[s.connected,s.vid,s.pid,s.usb_log_seq].join("-");
   const select=vId("mode"),old=select.value,options=new Map();
@@ -1631,7 +1646,7 @@ function setupVision(){
   }
   const bind=(key,fn)=>{vId(key).onclick=async()=>{
     try{vId(key).disabled=true;vId("note").textContent="";await fn();}
-    catch(e){vId("note").textContent=e.message==="vision_rejected"?"Lệnh bị từ chối. Kiểm tra trạng thái camera, model và ROI.":e.message;}
+    catch(e){vId("note").textContent=visionErrorText(e.message);}
     finally{vId(key).disabled=false;}
   }};
   bind("probe",()=>vCmd("probe",{vbus_checked:vId("check").checked}));

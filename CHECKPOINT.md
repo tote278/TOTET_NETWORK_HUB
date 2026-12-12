@@ -1,5 +1,14 @@
 # V0.5 · 12/12/2026 · SLAVE AP và MASTER qr1 đã chạy trên board
 
+## MASTER diag2 · probe thực tế và điều kiện nạp
+
+MASTER qr1 tại **192.0.2.101**, xác nhận mDNS, REST và MAC 02:00:00:00:00:00. IP cũ .109 đang thuộc MAC khác. Người dùng xác nhận đã kiểm tra điều kiện điện và cho phép probe với native OTG và CH343. Điện áp/dòng cụ thể chưa được ghi nhận qua phần mềm.
+
+- PASS_HARDWARE trên qr1. Probe với vbus_checked=false trả 409 và vision_rejected. Probe thật trả 200 và ok=true. Từ uptime 144 tới 260 s, host chuyển 0 → 1, state waiting_usb, chưa có descriptor hoặc modes. Heap nội trước/sau 156.883/135.167 B, khối lớn nhất 77.824/61.440 B. qr1 không xuất DMA. Vị trí lỗi chi tiết trước khi nhận descriptor cần nhật ký diag2. NTP đồng bộ giây 28, Wi-Fi GOT_IP giây 4. DNS trực tiếp UDP thành công, upstream 192.0.2.1, mẫu cuối 15 ms. Nguồn thực sự cấp board và nguyên nhân các lần rớt trước vẫn UNKNOWN.
+- COM20 lưu trong PnP với serial REPLACE_USB_SERIAL nhưng Present=False, CM_PROB_PHANTOM. Chưa có mẫu serial từ board. Không dùng COM10 thay thế. Bằng chứng trong .local/v050-live/diag2-{live,probe,settled,serial-dns}.json.
+- PASS_HOST và PASS_BUILD. Gộp diag1 cùng mã lỗi riêng cho probe/start và bảng mode cấp phát PSRAM. Ngưỡng heap giữ 153.304 B. RAM tĩnh 60.692 B. App 2.412.832 B. Đã kiểm nhánh từ chối, hai biên bộ nhớ, lỗi cấp phát, idempotence và render Dashboard bằng fixture. ZIP [MASTER diag2 app-only](artifacts/release/totet-0.5.0-alpha.1-diag2-n16r8-perf-none-app-only.zip) SHA-256 `90c852e1c0525cd12fcf3e4e01619a435a5a7a22b8965dca89e597f6fe4aa68e`.
+- Đã duyệt nạp đúng MASTER khi Windows nhận CH343, app-only 0x10000, rollback qr1. Kiểm offline backup, partition và hash đã PASS. Kiểm chip, Flash đang chạy và vùng bảo vệ khi cổng xuất hiện. Camera và Face Detection chờ frame MJPEG hợp lệ.
+
 ## MASTER diag1 · chẩn đoán USB và khởi động độc lập
 
 **Đang chạy qr1.** Hai mẫu REST trên cùng lần boot tại 192.0.2.109 cho uptime 38 và 389 s, reset reason power_on. Nhật ký ứng dụng ghi association ở giây 2, GOT_IP và SNTP ở giây 3, clock_synchronized ở giây 5. Wi-Fi chuyển từ handoff sang online, RSSI −63 / −65 dBm. Windows vẫn liệt kê COM20 lúc kiểm tra. Chưa bắt được lần rút cáp gây mất liên lạc, chưa quy nguyên nhân cho nguồn hay brownout.

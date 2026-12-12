@@ -761,7 +761,10 @@ static esp_err_t peripheral_config(httpd_req_t *req,const cJSON *body)
 
 static esp_err_t handle_write(httpd_req_t *req, const char *route, const cJSON *body)
 {
-    if (!strcmp(route,"vision/control")) return vision_command(body)?ok(req):error(req,"409 Conflict","vision_rejected");
+    if (!strcmp(route,"vision/control")) {
+        const char *reason=vision_command(body);
+        return reason ? error(req,"409 Conflict",reason) : ok(req);
+    }
     if (strcmp(route, "auth/setup") == 0) return authenticate(req, body, true);
     if (strcmp(route, "auth/login") == 0) return authenticate(req, body, false);
     if (strcmp(route, "auth/logout") == 0) {

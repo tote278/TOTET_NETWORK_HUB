@@ -26,7 +26,7 @@ static struct {
     int64_t timestamp,started,last_ai,ai_begin,busy_us;
     char manufacturer[32],product[48];
     size_t count;
-    uvc_host_frame_info_t modes[MODES];
+    uvc_host_frame_info_t (*modes)[MODES];
     const char *state;
     selection_t selection;
     result_t result;
@@ -127,9 +127,9 @@ static void uvc_event(const uvc_host_driver_event_data_t *event,void *ctx){
     unsigned addr=event->device_connected.dev_addr;
     size_t count=MODES;
     LOCK();
-    memset(v.modes,0,sizeof(v.modes));
+    memset(v.modes,0,sizeof(*v.modes));
     v.count=0;
-    esp_err_t result=uvc_host_get_frame_list(addr,0,&v.modes,&count);
+    esp_err_t result=uvc_host_get_frame_list(addr,0,v.modes,&count);
     usb_log_locked("uvc_modes",result,result==ESP_OK?count:0);
     if(result==ESP_OK){
         v.mode_addr=addr;v.count=count<MODES?count:MODES;
@@ -140,7 +140,7 @@ static bool supported(unsigned w,unsigned h,unsigned dt){
     if(!v.addr || v.addr!=v.mode_addr || !v.usb || dt<666666 || dt>10000000 ||
        !((w==160&&h==120)||(w==320&&h==240)))return false;
     for(int i=0;i<v.count;i++){
-        const uvc_host_frame_info_t *m=&v.modes[i];
+        const uvc_host_frame_info_t *m=&(*v.modes)[i];
         if(m->format!=UVC_VS_FORMAT_MJPEG || m->h_res!=w || m->v_res!=h)continue;
         if(dt==m->default_interval)return true;
         if(!m->interval_type && dt>=m->interval_min && dt<=m->interval_max &&
@@ -357,19 +357,38 @@ bool vision_init(void){
     if(!lock)lock=xSemaphoreCreateMutex();
     return lock!=NULL;
 }
-static bool command(const cJSON *b,const char *op){
-    if(!strcmp(op,"probe")){
-        if(!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(b,"vbus_checked")))return false;
-        if(v.host)return true;
-        if(v.state && strcmp(v.state,"init_retry"))return false;
-        size_t internal=heap_caps_get_free_size(IR);
-        if(!budget(4000000) || internal<RAM_RESERVE+55000){
-            usb_log_locked("probe_memory_gate",ESP_ERR_NO_MEM,internal);
-            return false;
-        }
-        if(xTaskCreatePinnedToCore(camera_task,"camera",5120,NULL,3,NULL,1)!=pdPASS){usb_log_locked("camera_task",ESP_ERR_NO_MEM,0);return false;}
-        v.state="starting";return true;
+static const char *probe_locked(const cJSON *body){
+    if(!cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(body,"vbus_checked")))return "usb_vbus_unconfirmed";
+    if(v.host)return NULL;
+    if(v.state && strcmp(v.state,"init_retry")){
+        return !strcmp(v.state,"starting") ? "usb_starting" : "usb_init_failed";
     }
+    const size_t internal=heap_caps_get_free_size(IR);
+    const size_t psram=heap_caps_get_free_size(VISION_EXT);
+    if(internal<RAM_RESERVE+55000){
+        usb_log_locked("probe_internal",ESP_ERR_NO_MEM,internal);
+        return "usb_internal_reserve";
+    }
+    if(psram<=EXT_RESERVE+4000000){
+        usb_log_locked("probe_psram",ESP_ERR_NO_MEM,psram);
+        return "usb_psram_reserve";
+    }
+    if(!v.modes)v.modes=heap_caps_calloc(1,sizeof(*v.modes),VISION_EXT);
+    if(!v.modes){
+        usb_log_locked("mode_table",ESP_ERR_NO_MEM,sizeof(*v.modes));
+        return "usb_mode_alloc";
+    }
+    if(xTaskCreatePinnedToCore(camera_task,"camera",5120,NULL,3,NULL,1)!=pdPASS){
+        usb_log_locked("camera_task",ESP_ERR_NO_MEM,heap_caps_get_largest_free_block(IR));
+        free(v.modes);
+        v.modes=NULL;
+        return "usb_task_alloc";
+    }
+    v.state="starting";
+    return NULL;
+}
+
+static bool command(const cJSON *b,const char *op){
     if(!strcmp(op,"stop")){
         v.selection.type=NONE;v.wanted=false;v.led=false;v.tries=0;invalidate();
         if(v.host)v.state="stopped";
@@ -417,10 +436,19 @@ static bool command(const cJSON *b,const char *op){
     }
     return false;
 }
-bool vision_command(const cJSON *body){
+const char *vision_command(const cJSON *body){
     const char *op=cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(body,"command"));
-    if(!lock || !op)return false;
-    LOCK();bool ok=command(body,op);UNLOCK();return ok;
+    if(!lock)return "vision_unavailable";
+    if(!op)return "vision_missing_command";
+    LOCK();
+    const char *reason=NULL;
+    if(!strcmp(op,"probe"))reason=probe_locked(body);
+    else if(!strcmp(op,"start") && !v.addr)reason=v.host?"usb_no_descriptor":"usb_host_off";
+    else if(!strcmp(op,"start") && !v.uvc)reason="usb_no_uvc";
+    else if(!strcmp(op,"start") && (v.wanted || v.running || v.opening))reason="usb_stream_busy";
+    else if(!command(body,op))reason=!strcmp(op,"start")?"usb_mode_unsupported":"vision_rejected";
+    UNLOCK();
+    return reason;
 }
 bool vision_chunk(httpd_req_t *req){
     if(!lock || !req->content_len || req->content_len>8192)return false;
@@ -536,7 +564,7 @@ cJSON *vision_status(bool modes){
         const char *names[]={"?","MJPEG","YUY2","H264","H265","NV12"};
         list=cJSON_AddArrayToObject(o,"modes");
         for(int i=0;i<v.count;i++){
-            uvc_host_frame_info_t *m=&v.modes[i];cJSON *row=cJSON_CreateObject();cJSON_AddItemToArray(list,row);
+            uvc_host_frame_info_t *m=&(*v.modes)[i];cJSON *row=cJSON_CreateObject();cJSON_AddItemToArray(list,row);
             cJSON_AddStringToObject(row,"format",names[m->format<=5?m->format:0]);
             cJSON_AddNumberToObject(row,"w",m->h_res);cJSON_AddNumberToObject(row,"h",m->v_res);
             cJSON *a=cJSON_AddArrayToObject(row,"intervals");
