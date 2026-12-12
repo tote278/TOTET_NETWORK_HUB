@@ -45,13 +45,13 @@ static class CameraBridgeLauncher
                 finally { guard.ReleaseMutex(); }
 
                 var python = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                          "Programs", "Python", "Python312", "pythonw.exe");
-                var arguments = "\"" + Path.Combine(files, "one_click_camera.py") + "\" --launcher \"" + launcher + "\"";
+                                          "Programs", "Python", "Python312", "python.exe");
+                var arguments = "\"" + Path.Combine(files, "camera_agent.py") + "\" --launcher \"" + launcher + "\"";
                 if (project != null) arguments += " --project \"" + project.FullName + "\"";
                 if (Array.IndexOf(args, "--tray") >= 0) arguments += " --tray";
                 if (!File.Exists(python))
                 {
-                    python = "pyw.exe";
+                    python = "py.exe";
                     arguments = "-3.12 " + arguments;
                 }
                 Process.Start(new ProcessStartInfo(python, arguments) { UseShellExecute = false, CreateNoWindow = true });

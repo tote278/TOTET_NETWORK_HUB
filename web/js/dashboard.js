@@ -1575,6 +1575,31 @@ function renderUsb(s){
   const stages=(s.usb_log??[]).map(e=>e.ms+" ms · "+e.stage+" · "+e.result+" · "+e.value);
   vId("usb-log").textContent=[boot,"Heap nội "+s.internal+" B · DMA "+s.dma_free+" B · khối DMA lớn nhất "+s.dma_largest+" B",...stages].join("\n");
 }
+const bridgePhases = {
+  agent_offline:"Bridge Windows chưa báo trạng thái. Mở EXE và kiểm tra biểu tượng khay.",
+  ready:"Bridge sẵn sàng", starting:"MASTER đang mở kết nối lấy ảnh", stopping:"Đang đóng phiên camera cũ",
+  stream:"Đang nhận ảnh từ Bridge", webcam_missing:"Chưa thấy webcam USB Jieli",
+  webcam_starting:"FFmpeg đang mở webcam Jieli", webcam_no_frames:"Webcam chưa trả gói MJPEG",
+  ffmpeg_unavailable:"Không mở được FFmpeg DirectShow",
+  port_8765_unavailable:"Bridge không mở được TCP 8765",
+  usb_active:"MASTER đang sử dụng nguồn USB trực tiếp",
+  lan_wait:"MASTER chưa nhận được frame từ Bridge",
+  lan_auth:"Khóa truyền ảnh hoặc đồng hồ của MASTER và laptop không khớp",
+  lan_offline:"MASTER không lấy được ảnh qua TCP 8765",
+  lan_clock:"MASTER đang chờ đồng bộ giờ", lan_frame:"Frame MJPEG bị từ chối",
+  lan_route:"MASTER và Bridge cần ở cùng subnet",
+  lan_memory:"MASTER thiếu heap dự phòng", model_rejected:"MASTER từ chối file model",
+  model_missing:"Thiếu file model trong kho local", model_digest:"SHA-256 model local không khớp",
+  vision_rejected:"MASTER chưa sẵn sàng chạy model"
+};
+let bridgeIntent = null;
+function renderBridge(status){
+  bridgeIntent = status;
+  vId("bridge-start").disabled=!!status.wanted;
+  vId("bridge-stop").disabled=!status.wanted;
+  vId("bridge-model").value=String(status.model??0);
+  vId("bridge-status").textContent=bridgePhases[status.phase]??("Bridge · "+status.phase);
+}
 function renderVision(s){
   vId("state").textContent=({off:"Camera đã tắt",lan_wait:"Chờ ảnh từ Bridge",lan_offline:"Bridge offline",lan_clock:"Chờ đồng bộ đồng hồ MASTER",lan_auth:"Sai khóa hoặc lệch giờ Bridge",lan_frame:"Frame MJPEG không hợp lệ",lan_route:"Bridge ngoài subnet Wi-Fi",lan_memory:"Thiếu RAM dự phòng",init_retry:"Khởi tạo lỗi · xem nhật ký USB rồi thử lại",descriptor_error:"Có sự kiện USB · lỗi đọc descriptor",no_uvc:"Đã nhận thiết bị USB thiếu VideoControl",waiting_usb:"Host sẵn sàng · chờ thiết bị hoàn tất enumeration",connected:"Đã nhận camera",offline:"Mất kết nối camera",stream:"Đang thu ảnh",stopped:"Đã dừng",retry_limit:"Đã dừng sau 3 lần lỗi",ai_reserve:"Dừng AI để giữ RAM",decode_failed:"Không giải mã được ảnh",open_failed:"Không mở được MJPEG",reserve:"Thiếu bộ nhớ dự phòng"}[s.state]??s.state)+" · "+(s.source==="lan"?"LAN":"USB")+" · "+vNames[s.selected]+(s.rule?" · LED bật":"");
   vId("fps").textContent=s.fps.toFixed(1)+" FPS · AI "+s.ai_fps.toFixed(1)+" FPS · #"+s.seq+" · bỏ "+s.drops;
@@ -1610,6 +1635,11 @@ async function watchVision(gen){
         return;
       }
       if(page==="bench")s.rtt=(await api("display/status")).sample_rtt_ms;
+      if(page==="camera"){
+        const state=await api("bridge/state");
+        if(gen!==vGeneration)return;
+        renderBridge(state);
+      }
       if(gen!==vGeneration)return;
       renderVision(s);
       if(page==="camera"&&vDevice!==[s.connected,s.vid,s.pid,s.usb_log_seq].join("-")){
@@ -1629,7 +1659,7 @@ async function watchVision(gen){
       }
     }
   }catch{
-    if(gen===vGeneration){vId("state").textContent="Mất kết nối hoặc chưa có ảnh";if(!vFrozen)clearPreview();}
+    if(gen===vGeneration){vId("state").textContent="Không đọc được trạng thái hoặc ảnh từ MASTER";if(!vFrozen)clearPreview();}
   }
   if(gen===vGeneration)vTimer=setTimeout(()=>watchVision(gen),page==="bench"||page==="models"?1600:500);
 }
@@ -1646,6 +1676,7 @@ function startVision(){
 function setupVision(){
   for(const [i,label] of vNames.entries())if(i)vId("model").add(new Option(label,i));
   vId("model").value="2";
+  for(const [i,label] of vNames.entries())vId("bridge-model").add(new Option(label,i));
   for(const gesture of ["one","two","three","four","five","like","ok","call","dislike"])vId("gesture").add(new Option(gesture));
   for(const [name,size,shape,id,reason,reference] of vCatalog){
     const row=node("article"),state=id===3?"Có trong app":id?"Nạp PSRAM · chờ thử board":({BLOCKED_STORAGE:"Vượt ngân sách nhúng app",NO_ADAPTER:"Chưa có bộ xử lý",HOST_ONLY:"Chưa tích hợp TFLite Micro"}[reason]??reason);
@@ -1657,6 +1688,24 @@ function setupVision(){
     catch(e){vId("note").textContent=visionErrorText(e.message);}
     finally{vId(key).disabled=false;}
   }};
+  const bridgeCommand=async(command,fields={})=>renderBridge(await api("bridge/control",{command,...fields}));
+  bind("bridge-start",async()=>{
+    vId("layer").value="frame";
+    await bridgeCommand("start");
+  });
+  bind("bridge-stop",async()=>{
+    await bridgeCommand("stop");
+    clearPreview();
+  });
+  bind("bridge-retry",()=>bridgeCommand("retry"));
+  vId("bridge-model").onchange=async()=>{
+    try{
+      const model=vNum("bridge-model");
+      await bridgeCommand("model",{model});
+      if(!model && bridgeIntent?.wanted)await vCmd("ai_stop");
+      vId("layer").value=model?"result":"frame";
+    }catch(e){vId("note").textContent=visionErrorText(e.message);}
+  };
   vId("source").onchange=()=>{
     const lan=vId("source").value==="lan";
     vId("lan-panel").hidden=!lan;

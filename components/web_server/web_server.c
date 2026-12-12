@@ -34,7 +34,7 @@ typedef struct {
     char password[65];
     int64_t started;
     uint32_t hashing_us, check_us;
-    bool setup, valid;
+    bool setup, valid, bridge;
 } auth_job_t;
 
 static QueueHandle_t auth_jobs;
@@ -172,6 +172,12 @@ static esp_err_t auth_reply(auth_job_t *job, hub_config_t *current)
         security_login_failed();
         return error(req, "401 Unauthorized", "invalid_password");
     }
+    if (job->bridge) {
+        security_bridge_open();
+        cJSON *response = cJSON_CreateObject();
+        cJSON_AddStringToObject(response, "token", security_bridge_token());
+        return json(req, response);
+    }
     const int64_t started = esp_timer_get_time();
     security_open();
     const int64_t created = esp_timer_get_time();
@@ -219,7 +225,7 @@ static void auth_worker(void *arg)
     }
 }
 
-static esp_err_t authenticate(httpd_req_t *req, const cJSON *body, bool setup)
+static esp_err_t authenticate(httpd_req_t *req, const cJSON *body, bool setup, bool bridge)
 {
     if (!security_login_allowed()) return error(req, "429 Too Many Requests", "rate_limited");
     const char *password = string_field(body, "password");
@@ -240,6 +246,7 @@ static esp_err_t authenticate(httpd_req_t *req, const cJSON *body, bool setup)
     }
     job->started = esp_timer_get_time();
     job->setup = setup;
+    job->bridge = bridge;
     strcpy(job->password, password);
     if (httpd_req_async_handler_begin(req, &job->request) != ESP_OK) {
         auth_release(job);
@@ -759,14 +766,91 @@ static esp_err_t peripheral_config(httpd_req_t *req,const cJSON *body)
     return json(req,display_master_status());
 }
 
+static struct {
+    int64_t heartbeat;
+    unsigned revision;
+    int model;
+    bool wanted;
+    char phase[32];
+} bridge_ui;
+
+static esp_err_t bridge_state(httpd_req_t *req)
+{
+    cJSON *status = cJSON_CreateObject();
+    bool online = bridge_ui.heartbeat && esp_timer_get_time() - bridge_ui.heartbeat < 12000000;
+    cJSON_AddBoolToObject(status, "online", online);
+    cJSON_AddBoolToObject(status, "wanted", bridge_ui.wanted);
+    cJSON_AddNumberToObject(status, "model", bridge_ui.model);
+    cJSON_AddNumberToObject(status, "revision", bridge_ui.revision);
+    cJSON_AddStringToObject(status, "phase", online ? bridge_ui.phase : "agent_offline");
+    return json(req, status);
+}
+
+static esp_err_t bridge_control(httpd_req_t *req, const cJSON *body)
+{
+    const char *command = string_field(body, "command");
+    if (!command) return error(req, "400 Bad Request", "invalid_input");
+    if (!strcmp(command, "model")) {
+        const cJSON *model = cJSON_GetObjectItemCaseSensitive(body, "model");
+        if (!cJSON_IsNumber(model) || model->valueint != model->valuedouble ||
+            model->valueint < 0 || model->valueint > 10) return error(req, "400 Bad Request", "invalid_model");
+        bridge_ui.model = model->valueint;
+    } else if (!strcmp(command, "start") || !strcmp(command, "retry")) {
+        bridge_ui.wanted = true;
+        bridge_ui.revision++;
+    } else if (!strcmp(command, "stop")) {
+        bridge_ui.wanted = false;
+        bridge_ui.revision++;
+    } else {
+        return error(req, "400 Bad Request", "invalid_input");
+    }
+    return bridge_state(req);
+}
+
+static esp_err_t bridge_write(httpd_req_t *req, const char *route, const cJSON *body)
+{
+    if (!strcmp(route, "bridge/sync")) {
+        const char *phase = string_field(body, "phase");
+        if (!phase || !*phase || strlen(phase) >= sizeof(bridge_ui.phase) ||
+            strspn(phase, "abcdefghijklmnopqrstuvwxyz0123456789_") != strlen(phase))
+            return error(req, "400 Bad Request", "invalid_phase");
+        strcpy(bridge_ui.phase, phase);
+        bridge_ui.heartbeat = esp_timer_get_time();
+        return bridge_state(req);
+    }
+    const char *command = string_field(body, "command");
+    if (command) {
+        bool allowed = !strcmp(command, "stop") || !strcmp(command, "ai_stop") || !strcmp(command, "unload");
+        if (bridge_ui.wanted) {
+            allowed |= !strcmp(command, "lan_start") || !strcmp(command, "upload") || !strcmp(command, "ai");
+        }
+        if (allowed) {
+            // The agent may only control the LAN backend.
+            cJSON *status = vision_status(false);
+            const char *source = status ? string_field(status, "source") : NULL;
+            bool usb_active = source && !strcmp(source,"usb") &&
+                cJSON_IsNumber(cJSON_GetObjectItemCaseSensitive(status,"wanted")) &&
+                cJSON_GetObjectItemCaseSensitive(status,"wanted")->valueint;
+            cJSON_Delete(status);
+            if (usb_active) return error(req,"409 Conflict","usb_active");
+            const char *reason = vision_command(body);
+            return reason ? error(req, "409 Conflict", reason) : ok(req);
+        }
+    }
+    return error(req, "403 Forbidden", "bridge_scope");
+}
+
 static esp_err_t handle_write(httpd_req_t *req, const char *route, const cJSON *body)
 {
+    if (!strcmp(route,"bridge/control")) return bridge_control(req, body);
+    if (!strcmp(route,"bridge/sync") || !strcmp(route,"bridge/vision")) return bridge_write(req, route, body);
     if (!strcmp(route,"vision/control")) {
         const char *reason=vision_command(body);
         return reason ? error(req,"409 Conflict",reason) : ok(req);
     }
-    if (strcmp(route, "auth/setup") == 0) return authenticate(req, body, true);
-    if (strcmp(route, "auth/login") == 0) return authenticate(req, body, false);
+    if (strcmp(route, "auth/setup") == 0) return authenticate(req, body, true, false);
+    if (strcmp(route, "auth/login") == 0) return authenticate(req, body, false, false);
+    if (strcmp(route, "bridge/login") == 0) return authenticate(req, body, false, true);
     if (strcmp(route, "auth/logout") == 0) {
         security_close();
         httpd_resp_set_hdr(req, "Set-Cookie", "totet_sid=; Path=/api/v1; Max-Age=0; HttpOnly; SameSite=Strict");
@@ -827,6 +911,7 @@ static esp_err_t handle_write(httpd_req_t *req, const char *route, const cJSON *
         }
         if ((dns_service_available() && dns_service_reset_rules() != ESP_OK) || config_reset() != ESP_OK) return error(req, "500 Internal Server Error", "storage_error");
         security_close();
+        security_bridge_close();
         esp_err_t sent = ok(req);
         system_schedule_restart();
         return sent;
@@ -883,11 +968,29 @@ static esp_err_t api(httpd_req_t *req)
     char host[80];
     if (!valid_host(req, host)) return error(req, "403 Forbidden", "host_rejected");
     const char *route = req->uri + strlen(API);
+    char agent_auth[sizeof("Bearer ") + HUB_TOKEN_LEN];
+    const bool agent_route = !strcmp(route,"bridge/sync") || !strcmp(route,"bridge/vision") ||
+                             !strcmp(route,"bridge/chunk") || !strcmp(route,"bridge/vision_status");
+    if (agent_route) {
+        if (httpd_req_get_hdr_value_str(req,"Authorization",agent_auth,sizeof(agent_auth)) != ESP_OK ||
+            strncmp(agent_auth,"Bearer ",7) || !security_bridge_matches(agent_auth+7))
+            return error(req,"401 Unauthorized","bridge_auth_required");
+        if (req->method == HTTP_GET && !strcmp(route,"bridge/vision_status")) return json(req,vision_status(false));
+        if (req->method != HTTP_POST || !valid_origin(req,host)) return error(req,"403 Forbidden","bridge_scope");
+        if (!strcmp(route,"bridge/chunk")) {
+            if (!bridge_ui.wanted) return error(req,"409 Conflict","camera_stopped");
+            return vision_chunk(req)?ok(req):error(req,"400 Bad Request","model_rejected");
+        }
+        if (!strcmp(route,"bridge/sync") || !strcmp(route,"bridge/vision")) return parse_and_write(req,route);
+        return error(req,"403 Forbidden","bridge_scope");
+    }
     const bool signed_in = authenticated(req);
     if (req->method == HTTP_GET && strcmp(route, "auth/session") == 0) return auth_info(req, signed_in);
     const bool enrollment = req->method == HTTP_POST &&
-        (strcmp(route, "auth/setup") == 0 || strcmp(route, "auth/login") == 0);
+        (strcmp(route, "auth/setup") == 0 || strcmp(route, "auth/login") == 0 ||
+         strcmp(route, "bridge/login") == 0);
     if (!signed_in && !enrollment) return error(req, "401 Unauthorized", "authentication_required");
+    if (req->method == HTTP_GET && !strcmp(route,"bridge/state")) return bridge_state(req);
     if (req->method == HTTP_GET) return handle_read(req, route);
     if (!valid_origin(req, host)) return error(req, "403 Forbidden", "origin_rejected");
     char csrf[HUB_CSRF_LEN + 1];

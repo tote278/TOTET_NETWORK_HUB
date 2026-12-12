@@ -6,10 +6,7 @@ $bundle = Join-Path $project '.local/one-click-bundle.zip'
 $files = @(
     (Join-Path $PSScriptRoot 'camera_bridge.py'),
     (Join-Path $PSScriptRoot 'one_click_camera.py'),
-    (Join-Path $PSScriptRoot 'one_click_camera.html'),
-    (Join-Path $PSScriptRoot 'one_click_camera.js'),
-    (Join-Path $PSScriptRoot 'one_click_camera.css'),
-    (Join-Path $project 'web/css/dashboard.css'),
+    (Join-Path $PSScriptRoot 'camera_agent.py'),
     (Join-Path $project 'models/catalog/MODEL_CATALOG.json')
 )
 Compress-Archive -LiteralPath $files -DestinationPath $bundle -Force

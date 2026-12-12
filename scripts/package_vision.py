@@ -37,6 +37,12 @@ def package():
         with ZipFile(previous) as prior:
             rollback = digest(prior.read("firmware.bin"))
         check(rollback == "658e41bdc44920a4a091b7548b68ac7f298e013bd08a4193c0d17ca0612a1568", "bridge1 rollback app")
+    if version == "0.5.0-alpha.1-bridge3":
+        previous = release / "totet-0.5.0-alpha.1-bridge2-n16r8-perf-none-app-only.zip"
+        check(digest(previous.read_bytes()) == "e00442d39ad0b72a06f170cbbaa9cdbbe10ac1a89cac9da023d5ccec934d4285", "bridge2 rollback ZIP")
+        with ZipFile(previous) as prior:
+            rollback = digest(prior.read("firmware.bin"))
+        check(rollback == "4ee9fa8140d0c0aa1ad5376b50132596846f87b7f657a0a088f19aa7197256f3", "bridge2 rollback app")
     check(partition==(build/"partitions.bin").read_bytes(),"partition changed")
     info=verify(build,profile,version+"-perf-none")
     app=(build/"firmware.bin").read_bytes()

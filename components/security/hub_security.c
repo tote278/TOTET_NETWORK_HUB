@@ -11,7 +11,8 @@
 
 #define PBKDF_ROUNDS 120000
 static char session[HUB_TOKEN_LEN + 1], csrf[HUB_CSRF_LEN + 1];
-static int64_t expires_at, retry_at;
+static int64_t expires_at, retry_at, bridge_expires_at;
+static char bridge_token[HUB_TOKEN_LEN + 1];
 static unsigned failures;
 static uint32_t last_hash_us;
 
@@ -92,6 +93,27 @@ static void hex_token(char *token, size_t size)
     token[size] = 0;
     mbedtls_platform_zeroize(bytes, sizeof(bytes));
 }
+
+void security_bridge_open(void)
+{
+    hex_token(bridge_token, HUB_TOKEN_LEN);
+    bridge_expires_at = esp_timer_get_time() + HUB_SESSION_SECONDS * INT64_C(1000000);
+    retry_at = failures = 0;
+}
+
+void security_bridge_close(void)
+{
+    bridge_expires_at = 0;
+    mbedtls_platform_zeroize(bridge_token, sizeof(bridge_token));
+}
+
+bool security_bridge_matches(const char *token)
+{
+    return bridge_expires_at > esp_timer_get_time() && strlen(token) == HUB_TOKEN_LEN &&
+           mbedtls_ct_memcmp(bridge_token, token, HUB_TOKEN_LEN) == 0;
+}
+
+const char *security_bridge_token(void) { return bridge_token; }
 
 void security_open(void)
 {

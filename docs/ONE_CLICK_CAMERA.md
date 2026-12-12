@@ -1,15 +1,15 @@
-# One-Click Camera trên Windows
+# One-Click Camera trên Dashboard TOTET
 
-Mở `artifacts/release/TOTET_CAMERA_BRIDGE.exe` trong cây dự án. Camera Studio mở trên laptop. Chương trình nằm trong System Tray và có thể mở lại từ biểu tượng TOTET.
+Mở `artifacts/release/TOTET_CAMERA_BRIDGE.exe` trong cây dự án. Bridge chạy dưới System Tray. Trên Dashboard của MASTER, mở **Camera Studio**.
 
-1. Cắm webcam USB Jieli. Lần đầu, nhập mật khẩu Dashboard MASTER rồi chọn **Ghép nối**.
-2. Chọn **Bật Camera**. Bridge tự tìm MASTER, kiểm MAC, chọn Jieli và cấp khóa phiên.
-3. Chọn model. Các model cần PSRAM được lấy từ kho local và kiểm SHA-256. Chọn **Bật AI** để chạy trên S3.
-4. Dùng **Dừng Camera** trên trang hoặc trong menu System Tray để dừng thu hình.
+1. Cắm webcam USB Jieli. Biểu tượng TOTET trong System Tray có mục **Ghép nối MASTER** khi cần đổi mật khẩu.
+2. Chọn **Bật Camera**. Bridge tự tìm MASTER, kiểm MAC, chọn Jieli và tạo khóa phiên truyền ảnh.
+3. Chọn model ngay dưới nút bật camera. Bridge tự tải file tương ứng từ kho local vào PSRAM nếu cần. MASTER chạy AI khi có frame.
+4. Chọn **Dừng Camera** để dừng thu hình. **Kết nối lại** bỏ phiên truyền cũ và thử ghép luồng mới.
 
-Trong **Cài đặt nâng cao**, có thể bật tự khởi động khi đăng nhập Windows, bật chạy lại AI sau gián đoạn, chỉnh tốc độ ảnh hoặc ghép nối lại. Sau khi từng chọn Bật Camera, Bridge lưu trạng thái bật để khôi phục khi ứng dụng chạy lại. Chọn **Dừng Camera** hoặc **Thoát** để lưu trạng thái tắt. Lần đầu mở ứng dụng, camera tắt.
+Camera Studio hiển thị trạng thái Bridge, lỗi mở webcam, lỗi TCP 8765 và lỗi xác thực ảnh. Cài đặt nguồn thủ công và USB trực tiếp nằm trong **Cài đặt nâng cao**. Menu System Tray có tùy chọn tự khởi động khi đăng nhập Windows.
 
-Camera Studio One-Click chạy tại loopback trên laptop và dùng API của firmware `bridge2`. Nút **TOTET Network Hub** mở Dashboard chính. Phiên bản firmware này có một phiên quản trị cho mỗi MASTER. Đăng nhập trên Dashboard chính có thể thay phiên hiện tại của Bridge và ngược lại.
+Firmware `bridge3` giữ riêng phiên Dashboard và quyền của Bridge. Bridge chỉ được báo trạng thái, điều khiển camera LAN và gửi model. MASTER giữ lựa chọn camera và model trong RAM. Đóng rồi mở trình duyệt hoặc khởi động lại Bridge có thể dùng lại trạng thái này trong cùng lần khởi động MASTER. Sau khi MASTER khởi động lại, chọn **Bật Camera** để bắt đầu phiên mới.
 
 Gói EXE mang theo ứng dụng và giao diện. Máy này sử dụng Python 3.12, pywin32 và FFmpeg DirectShow đã cài. Giữ EXE trong cây dự án để Bridge tìm các model local đã tải. Có thể tái tạo EXE bằng lệnh sau.
 

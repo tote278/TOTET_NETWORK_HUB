@@ -67,6 +67,16 @@
               <p id="v-caption"></p><p id="v-color"></p><div id="v-detections"></div>
             </div>
             <div data-studio="camera">
+              <fieldset class="v-live settings-form" disabled>
+                <div class="inline-form">
+                  <button id="v-bridge-start">Bật Camera</button>
+                  <button class="outline" id="v-bridge-stop">Dừng Camera</button>
+                  <button class="outline" id="v-bridge-retry">Kết nối lại</button>
+                </div>
+                <label>Model <select id="v-bridge-model"></select></label>
+                <p id="v-bridge-status" role="status"></p>
+              </fieldset>
+              <details><summary>Cài đặt nâng cao</summary>
               <fieldset class="v-live settings-form" disabled><label>Nguồn camera<select id="v-source"><option value="usb">USB trực tiếp</option><option value="lan">Network Camera · Windows Bridge</option></select></label></fieldset>
               <div id="v-lan-panel" hidden><fieldset class="settings-form v-live" disabled>
                 <label>IPv4 của Camera Bridge<input id="v-lan-ip" inputmode="decimal" placeholder="192.168.1.x"></label>
@@ -83,7 +93,8 @@
                 <div class="inline-form"><button id="v-start">Bật camera</button></div>
               </fieldset>
               <p id="v-usb"></p><details open><summary>Nhật ký USB Host</summary><pre id="v-usb-log"></pre></details><details><summary>Thông số USB và chế độ hình ảnh</summary><pre id="v-desc"></pre></details></div>
-              <fieldset class="v-live" disabled><button class="outline" id="v-stop">Dừng camera và AI</button></fieldset>
+              <fieldset class="v-live" disabled><button class="outline" id="v-stop">Dừng nguồn camera thủ công</button></fieldset>
+              </details>
             </div>
             <div data-studio="vision">
               <fieldset class="settings-form v-live" disabled>

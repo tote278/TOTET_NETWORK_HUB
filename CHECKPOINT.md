@@ -1,5 +1,13 @@
 # V0.5 · 12/12/2026 · SLAVE AP và MASTER qr1 đã chạy trên board
 
+## 13/12/2026 · Camera Studio trên Dashboard MASTER
+
+MASTER đã nạp app-only `0.5.0-alpha.1-bridge3-perf-none` vào CH343 COM20, tại 0x10000. ZIP SHA-256 `1a7971cf4286abc3b0bf2891a469ed65e2958c199e7cd89353d022d1acb0b9c5`. Xác minh MD5 app và vùng Flash ngoài sector ghi bằng phiên ROM độc lập. Rollback bridge2 khớp hash. Bằng chứng cục bộ trong `.local/v050-bridge3/`.
+
+Đã tái hiện hai lỗi. Trên bridge2, API Vision của phiên thứ nhất đổi từ HTTP 200 sang 401 sau lần đăng nhập thứ hai. Bridge chạy dưới `pythonw.exe` có FFmpeg và TCP 8765 lắng nghe, nhưng Windows Firewall hồ sơ Public chặn kết nối vào chương trình đó. Đối chiếu mDNS, MAC và DPAPI đều đúng. Bridge3 dùng phiên riêng giới hạn ở camera LAN và model. Gói Windows khởi chạy `python.exe` ẩn, trình thực thi đã được phép trong hồ sơ Public của máy. SHA-256 EXE `92597d0a1d94b6b64da4a6bf0a842fbb9b070bcd0d7f8b7c7dc8a30797ecad86`. **PASS_HARDWARE** Cốc Cốc trên máy này, hồ sơ kiểm thử riêng. Đã xác nhận phiên Dashboard tiếp tục trả HTTP 200 sau khi EXE xác thực. Đủ 10/10 lượt bật/tắt, mỗi lượt hiện ảnh JPEG 352×288 mới, frame 33 đến 76. Chọn Cat tự nạp model PSRAM từ kho local. Mẫu inference frame 103 là 308,727 ms. **Kết nối lại** nhận frame mới và chạy lại Cat. Đóng rồi mở lại Cốc Cốc cùng hồ sơ, phiên còn đăng nhập, preview xuất hiện và bộ đếm Cat tăng. Cuối lượt đã dừng camera. Kiểm DNS trực tiếp trên Hub, UDP và TCP đều trả hai địa chỉ với RCODE 0. Bằng chứng `.local/v050-bridge3/live-ui.json`, `reopen.json` và `.local/one-click/bridge2-session-reproduction.json`.
+
+**PASS_HOST** 50 test Python. Kiểm Cốc Cốc simulator và cú pháp JavaScript. **UNKNOWN** Tự khởi động sau khi Windows đăng nhập và chuyển mạng vật lý vẫn cần nghiệm thu riêng. Dashboard duy trì lần bật trong RAM của MASTER, nên sau khi MASTER khởi động lại người dùng bật camera từ Dashboard. [Hướng dẫn sử dụng](docs/ONE_CLICK_CAMERA.md).
+
 ## 13/12/2026 · One-Click Camera
 
 Đã đóng gói `TOTET_CAMERA_BRIDGE.exe` và mở Camera Studio trên Windows. SHA-256 `60894836dd33d6e4c372af6575b0da5cd742e6dd3e14c0ecec7bc5769989195c`. Ghép nối Windows bằng DPAPI, tự tìm MASTER qua mDNS và kiểm MAC bằng ARP. Camera Studio tại loopback dùng API firmware bridge2 để điều khiển camera và AI. Camera đã dừng sau nghiệm thu.
