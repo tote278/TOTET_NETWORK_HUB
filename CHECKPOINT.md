@@ -1,3 +1,12 @@
+# V0.5 · 12/12/2026 · candidate MASTER qr1 và SLAVE AP
+
+**Chưa nạp.** MASTER COM20 đang chạy V0.4 time.1 ở 192.0.2.109, SLAVE COM10 alpha.2 AP RAM theo lần xác minh trước. Giữ Windows Automatic DHCP. Không tự flash, reset, đổi partition, nguồn, GPIO, Wi-Fi, DNS. Giữ backup và release cũ ngoài Git. [Báo cáo, rollback và hash](reports/V050_TEST_REPORT.md).
+
+- **PASS_BUILD / PASS_HOST** MASTER 0.5.0-alpha.1-qr1-perf-none 2.409.536 B. SLAVE 0.5.0-alpha.1 AP 856.768 B. Chỉ dùng ZIP app-only 0x10000. Loại MASTER trước qr1. Regression 41 Python, 21 nhóm native, Edge. Fixture bổ sung 26 JPEG, sáu hợp đồng output và QR sau sửa UBSan.
+- **Phần cứng hiện tại** HW-479 và TCS3200/GY-31 đã tháo. Hai buzzer không dùng. SLAVE V0.5 vô hiệu TCS3200 kể cả NVS cũ, giải phóng 5/26/36, giữ joystick, DHT11, keypad, Matrix và AP. [Chân](docs/PINOUT.md).
+- **Vision** camera và AI mặc định OFF. Xử lý trực tiếp trên S3, Color Lab RGB/HSV/HEX và track theo ROI. [25 model](docs/AI_MODEL_CATALOG.md), Face nhúng, năm model cho RAM. Không ghi hình, gửi cloud hay chạy AI trên laptop. [Hướng dẫn](docs/VISION_STUDIO_GUIDE.md).
+- **UNKNOWN / BLOCKED** USB role, VBUS và dòng webcam. Chờ duyệt từng gói, sau đó [nghiệm thu lần lượt](docs/USB_CAMERA_GUIDE.md). Cáp CH343 và webcam không cần cắm cùng lúc. Chưa có bằng chứng LIVE V0.5. Người dùng sẽ kiểm tra cổng sau khi có candidate.
+
 # Checkpoint · 11/12/2026 · V0.4 alpha.2
 
 - Windows Wi-Fi 23 dùng DNS Automatic DHCP `192.0.2.1` và `123.23.23.23`. Không trỏ máy tính vào Hub. Hai lượt A/B đã hoàn tất. MASTER alpha.1 `WIFI_PS_NONE` thắng và được chọn cho alpha.2. [Số liệu](reports/V040_ALPHA2.md)

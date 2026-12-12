@@ -1,0 +1,10 @@
+# Vision Studio
+
+1. Đọc [điều kiện điện và quy trình USB](USB_CAMERA_GUIDE.md). Camera Studio cần firmware V0.5, quyền quản trị và webcam phù hợp.
+2. Trong AI Vision chọn Color Lab. Kéo ROI lên vùng màu đồng nhất, tối thiểu 10% mỗi chiều. Áp dụng khi vật nằm yên. MASTER lấy HSV trung bình của ROI đầu làm mẫu rồi tìm vùng liên thông gần nhất trên toàn ảnh. RGB, HSV và HEX là trung bình ROI hiện tại, nhãn và khung theo mẫu đã chọn. Nếu vật rời ROI, màu trong ô có thể khác màu vật đang theo dõi. Áp dụng lại để lấy mẫu khác. Độ phủ biểu thị tỷ lệ ô khớp trong khung, không phải xác suất mạng neural.
+3. Với Face, Hand, Cat, Dog hoặc Person, chọn Toàn ảnh hoặc ROI. Đặt điểm tối thiểu và IoU. Preview tải từng JPEG từ MJPEG. Trình duyệt chỉ vẽ metadata khi X-Frame-Id trùng result_seq. Không suy luận trên trình duyệt. QR chỉ định vị, không giải mã nội dung hay mở liên kết. Phân biệt RECT và ROUND dựa trên độ phủ, dễ sai khi vật xoay.
+4. Nếu dùng Gesture, đặt một bàn tay trong ROI. Mở Automation rồi bật quy tắc. Gán một trong one/two/three/four/five/like/ok/call/dislike. Ngưỡng tối thiểu 80%, giữ 0,5–10 giây, cooldown 1–60 giây, phải rời cử chỉ để kích hoạt lại. Tùy chọn menu, Trail, Paddle, pause, thoát, sóng hoặc sáng mức 6. Không điều khiển DNS. Chế độ pixel art gửi 32 byte mỗi lần theo cooldown, thay thông báo chữ. SLAVE ưu tiên game và phím, hết hạn hiện lại chế độ trước đó. Đổi AI sẽ tắt rule. Chưa hỗ trợ nhiều rule AI hoặc điều hướng liên tục bằng cử chỉ.
+5. Kho model chỉ liệt kê danh mục đã xác minh lúc build. Dùng [hướng dẫn nạp RAM](AI_MODEL_DEPLOYMENT.md). Đo hiệu năng có số liệu heap, FPS, lỗi, thời gian từng bước và console chỉ đọc có bốn lựa chọn. Chưa có số đo tổng tải CPU hai lõi.
+6. Dataset Studio giữ thủ công một ảnh gốc trong trình duyệt, gắn một nhãn, tải JPEG và TXT. Không lưu liên tục hay gửi cloud. Đóng trang không dừng AI. Dùng Dừng AI hoặc Dừng camera khi không sử dụng.
+
+Các endpoint dưới /api/v1/vision gồm GET status, usb, frame, result và POST control, chunk. Lệnh control cho phép probe, start, stop, ai, ai_stop, upload, unload, rule. Không có shell. Simulator trả 501 cho những thao tác cần thiết bị.

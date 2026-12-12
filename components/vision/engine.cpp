@@ -6,7 +6,7 @@
 #include "hand_gesture_cls_postprocessor.hpp"
 #include "cv.h"
 extern "C" {
-#include "quirc.h"
+#include "qr_safe.h"
 }
 static quirc *scanner;
 static int qr_w,qr_h;
@@ -41,7 +41,7 @@ static bool init(int type, const char *ram)
     rgb=(uint8_t *)heap_caps_aligned_alloc(16,320*240*3,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     if (!rgb) return false;
     if(type==QR){
-        scanner=quirc_new();
+        scanner=vision_qr_new();
         if(!scanner){engine_unload();return false;}
     }
     if (type>=FACE && type<=GESTURE) {
@@ -79,8 +79,10 @@ bool engine_run(const selection_t *s,const char *ram,uint8_t *jpeg,int length,in
     jpeg_dec_header_info_t info={};
     jpeg_dec_io_t io={};
     io.inbuf=jpeg;io.inbuf_len=length;io.outbuf=rgb;
+    int required=0;
     bool ok=!jpeg_dec_parse_header(dec,&io,&info) && info.width==width && info.height==height &&
-            width<=320 && height<=240 && !jpeg_dec_process(dec,&io);
+            width<=320 && height<=240 && !jpeg_dec_get_outbuf_len(dec,&required) &&
+            required>0 && required<=320*240*3 && !jpeg_dec_process(dec,&io);
     jpeg_dec_close(dec);
     if(!ok) return false;
     int x=s->x*width/100,y=s->y*height/100,w=s->w*width/100,h=s->h*height/100;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0-alpha.1-qr1 · 2026-12-12
+
+Candidate tích hợp USB Host UVC, ESP-DL, Color Lab và tracking trên MASTER. Kho 25 model, năm trang Vision, rule LED/gesture, fixture và công cụ dataset. Đã chặn lỗi quirc resize đầu và giới hạn kích thước đầu ra JPEG. SLAVE alpha.1 tắt GY-31, nhận overlay tạm. HW-479 và buzzer không khởi tạo. Chưa nạp. [Bằng chứng](reports/V050_TEST_REPORT.md).
+
 ## 0.4.0-alpha.2-time.1 · 2026-12-11
 
 - MASTER thử NTP dự phòng sau 20 giây chưa nhận thời gian, giữ thử lại có giới hạn cho đến khi đồng bộ và ghi sự kiện thời gian đã hợp lệ. SLAVE tiếp tục nhận UTC epoch qua UART và hiển thị UTC+7. [Kiểm thử](reports/V040_ALPHA2.md)

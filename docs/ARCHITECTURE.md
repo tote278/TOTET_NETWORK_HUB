@@ -31,3 +31,11 @@ MASTER tiếp tục sở hữu Wi-Fi, REST, quản trị và DNS. Lớp runtime 
 SLAVE giữ vòng lặp ưu tiên UART và keypad, chỉ một renderer ghi MAX7219. `peripherals.cpp` lập lịch ADC mỗi 20 ms, RMT DHT11 mỗi ≥2,5 giây và bốn cửa sổ PCNT cho TCS3200. RMT/PCNT thu tín hiệu phần cứng và vòng lặp kiểm kết quả theo deadline. Cấu hình/slave calibration ghi một blob theo thao tác người vận hành vào `totet-iot`. Joy state mặc định `unverified` đến khi kiểm đầu vào. Game có bước logic 105/160/230 ms, dùng mảng thân 256 ô, tối đa ba bước bắt kịp/vòng và render dùng framebuffer chung. Game mode giữ nguyên preset nền khi chơi.
 
 MASTER nhận `IOT_SAMPLE` đã kiểm schema sau khi thấy capability `0x40`. `IOT_REQUEST` tối đa mỗi giây và game command dùng hàng đợi/ACK/NACK hiện có. Mẫu cũ không xuất số đo lên UI. Preview game chỉ poll khi xem trang, đọc framebuffer xác nhận từ kênh display đang có. RGB dùng task riêng sở hữu LEDC, queue một công việc, thời hạn auto-off và duty 0 khi tắt. REST mới nằm sau xác thực quản trị và kiểm CSRF cho lệnh ghi. [UART](MASTER_SLAVE_PROTOCOL.md) · [Kiểm ngoại vi](PERIPHERAL_TEST_GUIDE.md) · [Phát triển game](GAME_DEVELOPMENT.md)
+
+## V0.5 · xử lý độc lập trên S3
+
+- Probe có xác thực và xác nhận điện mới tạo camera_task, usb_task và driver UVC. Capture chỉ kiểm khung và sao chép vào vị trí mới nhất trong PSRAM. Bỏ khung khi khóa bận. Bộ đệm URB do USB Host quản lý. Hàng đợi AI không tăng theo số ảnh.
+- infer_task chạy core 1, ưu tiên 1, engine_run giải mã JPEG, xử lý ROI và chạy ESP-DL single core hoặc CV. Sau mỗi lần chạy nghỉ tối thiểu 200 ms và ít nhất hai lần thời gian làm việc khi xử lý lâu. Một model active, kiểm hạn mức trước khi chạy. USB và AI dùng bộ đệm riêng. seq và revision tránh ghép kết quả cũ sau đổi cấu hình.
+- preview dùng một HTTP request bất đồng bộ tại một thời điểm. JPEG đã phân tích và box có cùng ID. Console gọi các endpoint có xác thực. Browser không thực hiện nhận diện. Dữ liệu mặt không được đăng ký, không gửi dịch vụ bên ngoài.
+- UART IOT_CONFIG_VISION mã phụ 7 mang kiểu, số giây và tối đa 32 byte ASCII hoặc 32 cột. SLAVE từ chối lúc game hoặc chẩn đoán chiếm màn hình. Các sự kiện cử chỉ đi qua allowlist game và display hiện hữu. Không có kênh điều khiển mạng từ Vision.
+- [Studio](VISION_STUDIO_GUIDE.md) · [Model](AI_MODEL_DEPLOYMENT.md) · [Kiểm thử](../reports/V050_TEST_REPORT.md)

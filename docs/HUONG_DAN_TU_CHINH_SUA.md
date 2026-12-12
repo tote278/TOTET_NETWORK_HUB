@@ -73,3 +73,27 @@ Với phím A, đổi `case 'A': value = DISPLAY_AUTO; break;` trong `display_ke
 - Trong VS Code terminal chạy `pio run -d slave -e totet-display-esp32` cho AP hoặc `pio run -d slave -e totet-display-esp32-ble` cho GATT. Kiểm cục bộ bằng `powershell -ExecutionPolicy Bypass -File RUN_TESTS.ps1 -Native -Browser`.
 - Sửa lệnh offline trong `slave/src/local_command.cpp`, trang AP trong `local_control.cpp` và BLE trong `local_ble.cpp`. Sửa điều kiện Automation trong `components/rgb_light/automation_model.c`. UI dùng `web/index.html` và `web/js/dashboard.js`.
 - Nghiệm thu radio dùng điện thoại và giữ Wi-Fi Windows trên mạng gia đình. [Lệnh, profile và đo ngoại vi](PERIPHERAL_TEST_GUIDE.md) · [Báo cáo trên board](../reports/V040_ALPHA2.md)
+
+## V0.5 · camera và AI
+
+- Đọc [chân hiện tại](PINOUT.md) trước các ghi chú V0.4. TCS3200 và HW-479 đã tháo. Trong slave/src/peripherals.cpp, HasTcs3200, apply, peripheralsTick và setEnabled khóa driver kể cả khi NVS cũ đã bật. Không đặt TOTET_HAS_HW479 trong build. Automation nhiệt độ và độ ẩm vẫn dùng worker cũ.
+- components/vision/vision.c có supported, camera_task, capture, transfer, infer_task, vision_status và vision_chunk. Kiểm đồng thời camera modes ở renderUsb trong web/js/dashboard.js khi chỉnh kích thước. Xem giới hạn FRAME, RAM_RESERVE, EXT_RESERVE và cấp phát RGB trong engine.cpp. qr_safe.c xử lý lần resize đầu của quirc.
+- components/vision/engine.cpp, engine_run, init và engine_unload quản lý model. cv.c có hsv, similar, cv_detect và pixel_art. Đổi ngưỡng HSV tại similar và ngưỡng chuyển động trong vòng lặp lưới 40×30. Đọc [quy tắc thêm model](AI_MODEL_DEPLOYMENT.md).
+- Thay hành động LED và mapping cử chỉ ở automate và gestures trong vision.c. Thay gói ở shared/uart/iot_link.c hàm iot_config_valid cùng case TOTET_UART_IOT_CONFIG và render trong slave/src/main.cpp. Các lệnh chơi game đi theo TOTET_UART_GAME_COMMAND. Không dùng lệnh tùy ý qua UART.
+- Giao diện ở web/index.html vùng vision-panel, web/css/dashboard.css nhóm vision-grid và web/js/dashboard.js hàm setupVision, watchVision, drawPreview. Simulator 501 khi cần board. Xem [chụp mẫu](VISION_STUDIO_GUIDE.md) và [train](CUSTOM_MODEL_TRAINING.md).
+
+Chạy từ thư mục dự án trên máy đã có dependency. Các lệnh này không mở cổng COM.
+
+```powershell
+python scripts/model_zoo.py
+powershell -NoProfile -ExecutionPolicy Bypass -File BUILD_FIRMWARE.ps1 -Profile n16r8-perf-none
+python scripts/package_vision.py
+& "$HOME/.platformio/penv/Scripts/pio.exe" run -d slave -e totet-display-esp32
+python scripts/package_slave.py ap --partition-reference .local/v030-hw-perf/slave-com10-before.bin
+$env:TOTET_CAPTURE_DIR = "$PWD/.local/vision-captures"
+powershell -NoProfile -ExecutionPolicy Bypass -File RUN_TESTS.ps1 -Native -Browser
+python tests/vision_fixtures.py
+wsl -d Ubuntu-24.04 -- bash scripts/test_vision_fixtures.sh
+```
+
+Khi thay code, dùng phiên bản mới để tránh ghi đè gói cũ. Cập nhật cả banner SLAVE nếu thay SLAVE. Không dùng upload mặc định vì gói nghiệm thu chỉ được ghi app sau khi duyệt.

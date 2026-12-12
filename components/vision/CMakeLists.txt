@@ -1,6 +1,6 @@
 set(sources "disabled.c")
 if(CONFIG_SPIRAM AND CONFIG_ESPDL_COMPILE_STRIP AND CONFIG_ESP_CONSOLE_SECONDARY_NONE)
-    set(sources "vision.c" "cv.c" "engine.cpp" "face.S")
+    set(sources "vision.c" "cv.c" "qr_safe.c" "engine.cpp" "face.S")
 endif()
 idf_component_register(SRCS ${sources} INCLUDE_DIRS "." REQUIRES usb esp_timer json esp_http_server display_master mbedtls)
 if(NOT CONFIG_SPIRAM OR NOT CONFIG_ESPDL_COMPILE_STRIP OR NOT CONFIG_ESP_CONSOLE_SECONDARY_NONE)
