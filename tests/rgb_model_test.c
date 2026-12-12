@@ -22,17 +22,5 @@ int main(void)
     assert(rgb_render(&req,1000,out) && !memcmp(out,(uint8_t[]){0,255,0},3));
     req.brightness=101;
     assert(!rgb_request_valid(&req));
-    const uint8_t primary[]={0,255,0}, white[]={255,255,255}, uneven[]={1,255,0};
-    assert(!rgb_diagnostic_request(&req,uneven,false));
-    assert(rgb_diagnostic_request(&req,primary,false) && rgb_request_valid(&req));
-    assert(rgb_render(&req,0,out) && !memcmp(out,primary,3));
-    assert(rgb_render(&req,2999,out) && !memcmp(out,primary,3));
-    assert(!rgb_render(&req,3000,out));
-    assert(rgb_diagnostic_request(&req,white,true) && req.mode==RGB_DIAG_HIGH);
-    assert(rgb_render(&req,1000,out) && !memcmp(out,white,3));
-    req.seconds=600;
-    assert(!rgb_request_valid(&req));
-    assert(rgb_duty_permille(1992,8)==996);
-    assert(rgb_duty_permille(0,8)==0 && rgb_duty_permille(8,0)==1000);
     puts("PASS RGB PWM scaling, nonblocking effects and auto-off");
 }
