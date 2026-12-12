@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Camera Studio · TOTET</title>
+<link rel="stylesheet" href="/dashboard.css">
+<link rel="stylesheet" href="/panel.css">
+<main>
+  <header><h1>Camera Studio</h1><a id="hub" class="outline" href="http://totet-hub.local/">TOTET Network Hub</a></header>
+  <p id="status" role="status" aria-live="polite">Đang kết nối Camera Bridge…</p>
+  <form id="pair" class="panel" hidden>
+    <h2>Ghép nối MASTER</h2>
+    <label>Mật khẩu Dashboard <input id="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+    <button class="primary">Ghép nối</button>
+  </form>
+  <section id="camera" class="panel" hidden>
+    <div class="button-row">
+      <button id="start" class="primary">Bật Camera</button>
+      <button id="stop" class="outline">Dừng Camera</button>
+      <label>Model <select id="model"></select></label>
+      <button id="ai" class="outline">Bật AI</button>
+    </div>
+    <img id="preview" width="352" height="288" alt="Ảnh từ MASTER" hidden>
+    <p id="metrics"></p>
+    <details>
+      <summary>Cài đặt nâng cao</summary>
+      <div class="options">
+        <label><input id="startup" type="checkbox"> Bật Bridge khi đăng nhập Windows</label>
+        <label><input id="resume" type="checkbox"> Chạy lại AI khi kết nối phục hồi</label>
+        <label>Tốc độ ảnh <select id="fps"><option>2</option><option>3</option><option>4</option><option>5</option></select> FPS</label>
+        <button id="save" class="outline">Lưu cài đặt</button>
+        <button id="repair" class="outline">Ghép nối lại</button>
+      </div>
+      <p id="diagnostics"></p>
+    </details>
+  </section>
+  <p id="error" role="alert"></p>
+</main>
+<script src="/panel.js"></script>
+</html>

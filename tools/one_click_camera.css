@@ -1,0 +1,12 @@
+main { max-width: 880px; margin: 0 auto; padding: 28px 20px; }
+header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+header a { text-decoration: none; }
+.panel { padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+#pair > * { margin: 0 10px 10px 0; }
+#preview { display: block; width: min(100%, 560px); height: auto; margin: 18px auto 0; border-radius: 8px; background: var(--bg); }
+[hidden], #preview[hidden] { display: none; }
+#status, #metrics, #diagnostics { color: var(--muted); }
+#error { color: #ff9d9d; }
+select, input { padding: 6px; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; }
+.options { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+details { margin-top: 16px; }

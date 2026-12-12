@@ -1,5 +1,15 @@
 # V0.5 · 12/12/2026 · SLAVE AP và MASTER qr1 đã chạy trên board
 
+## 13/12/2026 · One-Click Camera
+
+Đã đóng gói `TOTET_CAMERA_BRIDGE.exe` và mở Camera Studio trên Windows. SHA-256 `60894836dd33d6e4c372af6575b0da5cd742e6dd3e14c0ecec7bc5769989195c`. Ghép nối Windows bằng DPAPI, tự tìm MASTER qua mDNS và kiểm MAC bằng ARP. Camera Studio tại loopback dùng API firmware bridge2 để điều khiển camera và AI. Camera đã dừng sau nghiệm thu.
+
+- **PASS_HARDWARE** Edge bấm Bật Camera, hiện ảnh Jieli MJPEG 352×288 ở 2,02 FPS. Chọn Cat tự nạp từ kho local vào PSRAM. Bấm Bật AI trả frame 423, inference 340,388 ms. Dừng FFmpeg có phục hồi camera, thay khóa phiên và bật lại AI theo tùy chọn. Khởi động lại tiến trình Bridge bằng cùng hồ sơ DPAPI cho kết quả tương tự. Lượt cuối xác nhận camera đã dừng.
+- **PASS_HOST** 48 kiểm thử Python. EXE mở tiến trình System Tray. Hồ sơ mặc định tắt thu hình. Kiểm từ chối cung cấp trạng thái khi thiếu token và từ chối lệnh có Origin sai. Bằng chứng `.local/one-click/validation.json`.
+- **UNKNOWN** Chưa thử ép DHCP đổi địa chỉ, ngắt Wi-Fi, rút dây webcam hoặc khởi động lại Windows và MASTER trong lượt One-Click. Tự khởi động cùng Windows là tùy chọn để người dùng bật.
+
+[Hướng dẫn One-Click Camera](docs/ONE_CLICK_CAMERA.md).
+
 ## 13/12/2026 · Network Camera Bridge
 
 MASTER 192.0.2.101 đang chạy `0.5.0-alpha.1-bridge2-perf-none`. Đã dùng cả hai phê duyệt app-only bridge1 và bridge2. Đã kiểm app và vùng bảo vệ trên MASTER, rollback bridge1. Ở 2 FPS với Jieli 4C4A:4A55, ESP32-S3 nhận JPEG 352×288 qua LAN, USB Host OFF. Đã chạy Face, Person, Cat, Dog, Hand, Gesture, Color Lab, Motion, QR và Blob. Edge LIVE đã hiện preview và kết quả. Dừng Bridge đưa AI về offline, DNS UDP/TCP và UART vẫn phản hồi. Lượt đầu ở 5 FPS có một lỗi LAN và AI dừng. Sau khi gom dữ liệu HTTP phía Windows, lượt thử lại 5 FPS qua được 104 frame và 11 lượt Face, 0 lỗi LAN trước khi chủ động ngắt. Ưu tiên 2 FPS. Bằng chứng ở `.local/v050-bridge2/`. [Báo cáo nghiệm thu](reports/V050_TEST_REPORT.md) · [Bridge Windows](docs/CAMERA_BRIDGE.md).
