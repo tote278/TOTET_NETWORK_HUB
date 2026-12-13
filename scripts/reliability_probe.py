@@ -2,6 +2,7 @@
 import argparse
 import http.client
 import json
+import os
 import secrets
 import threading
 import time
@@ -116,7 +117,9 @@ def attach_session(hub, body, cookie):
 def check_usb(port):
     from serial.tools.list_ports import comports
 
-    if not any((p.device, p.vid, p.pid, p.serial_number) == (port, 0x1a86, 0x55d3, "REPLACE_USB_SERIAL") for p in comports()):
+    serial_number = os.environ.get("TOTET_USB_SERIAL")
+    if not serial_number or not any((p.device, p.vid, p.pid, p.serial_number) ==
+                                    (port, 0x1a86, 0x55d3, serial_number) for p in comports()):
         raise RuntimeError("no match for the authorized TOTET USB bridge")
 
 

@@ -1,4 +1,8 @@
-# V0.5 · 12/12/2026 · SLAVE AP và MASTER qr1 đã chạy trên board
+# TOTET NETWORK HUB · Checkpoint
+
+## Bàn giao GitHub
+
+Kho chính thức ở [tote278/TOTET_NETWORK_HUB](https://github.com/tote278/TOTET_NETWORK_HUB), chế độ Private. Lịch sử xuất bản giữ trình tự commit main đã làm sạch. IP thực nghiệm trong báo cáo lịch sử dùng địa chỉ tài liệu. Các artifact đã đối chiếu SHA-256 được tập hợp tại [Releases](https://github.com/tote278/TOTET_NETWORK_HUB/releases).
 
 ## 13/12/2026 · Camera Studio trên Dashboard MASTER
 

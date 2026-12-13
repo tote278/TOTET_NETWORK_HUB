@@ -30,6 +30,7 @@ class OneClickCameraTest(unittest.TestCase):
         self.assertNotIn("fixture", self.camera.prefs_path.read_text())
 
     def test_retry_rejects_mdns_address_with_wrong_mac(self):
+        self.camera.prefs["master_mac"] = "02:00:00:00:00:01"
         with patch.object(bridge, "addresses", return_value=["192.168.1.2","192.168.1.3"]), \
              patch.object(bridge, "verified_route", side_effect=[OSError(),("192.168.1.3","192.168.1.4")]) as check:
             self.assertEqual(self.camera.discover(), ("192.168.1.3","192.168.1.4"))

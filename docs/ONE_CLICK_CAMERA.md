@@ -2,10 +2,11 @@
 
 Mở `artifacts/release/TOTET_CAMERA_BRIDGE.exe` trong cây dự án. Bridge chạy dưới System Tray. Trên Dashboard của MASTER, mở **Camera Studio**.
 
-1. Cắm webcam USB Jieli. Biểu tượng TOTET trong System Tray có mục **Ghép nối MASTER** khi cần đổi mật khẩu.
-2. Chọn **Bật Camera**. Bridge tự tìm MASTER, kiểm MAC, chọn Jieli và tạo khóa phiên truyền ảnh.
-3. Chọn model ngay dưới nút bật camera. Bridge tự tải file tương ứng từ kho local vào PSRAM nếu cần. MASTER chạy AI khi có frame.
-4. Chọn **Dừng Camera** để dừng thu hình. **Kết nối lại** bỏ phiên truyền cũ và thử ghép luồng mới.
+1. Điền MAC Wi-Fi STA đã xác minh vào master_mac trong settings.json tại %LOCALAPPDATA%/TOTET/Camera Bridge. Dùng [mẫu cấu hình](../tools/bridge-settings.example.json) cho hồ sơ mới hoặc đặt biến TOTET_MASTER_MAC cho tiến trình Bridge. Với hồ sơ có sẵn, thêm trường vào tệp hiện có.
+2. Cắm webcam USB Jieli. Biểu tượng TOTET trong System Tray có mục **Ghép nối MASTER** khi cần đổi mật khẩu.
+3. Chọn **Bật Camera**. Bridge tự tìm MASTER, kiểm MAC, chọn Jieli và tạo khóa phiên truyền ảnh.
+4. Chọn model ngay dưới nút bật camera. Bridge tự tải file tương ứng từ kho local vào PSRAM nếu cần. MASTER chạy AI khi có frame.
+5. Chọn **Dừng Camera** để dừng thu hình. **Kết nối lại** bỏ phiên truyền cũ và thử ghép luồng mới.
 
 Camera Studio hiển thị trạng thái Bridge, lỗi mở webcam, lỗi TCP 8765 và lỗi xác thực ảnh. Cài đặt nguồn thủ công và USB trực tiếp nằm trong **Cài đặt nâng cao**. Menu System Tray có tùy chọn tự khởi động khi đăng nhập Windows.
 

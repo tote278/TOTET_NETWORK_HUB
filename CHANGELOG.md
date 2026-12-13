@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0-alpha.1-bridge3 · 2026-12-13
+
+- Camera Studio trên Dashboard MASTER điều khiển webcam và chọn model inference. Bridge Windows chạy trong System Tray và dùng phiên xác thực riêng.
+- Nghiệm thu Jieli MJPEG 352×288. Cốc Cốc qua 10 lượt bật/tắt, kết nối lại và mở lại trình duyệt. Cat chạy trên ESP32-S3 khoảng 309 ms ở một mẫu.
+- Bản xuất bản cấu hình MAC MASTER cục bộ. Firmware đã nghiệm thu phát hành trên GitHub Releases kèm checksum.
+
+
 ## 0.5.0-alpha.1-qr1 · 2026-12-12
 
 Candidate tích hợp USB Host UVC, ESP-DL, Color Lab và tracking trên MASTER. Kho 25 model, năm trang Vision, rule LED/gesture, fixture và công cụ dataset. Đã chặn lỗi quirc resize đầu và giới hạn kích thước đầu ra JPEG. SLAVE alpha.1 tắt GY-31, nhận overlay tạm. HW-479 và buzzer không khởi tạo. Chưa nạp. [Bằng chứng](reports/V050_TEST_REPORT.md).

@@ -17,6 +17,7 @@ __pycache__/
 *.pcapng
 .env
 .env.*
+!.env.example
 *.pem
 *.key
 
@@ -25,3 +26,16 @@ __pycache__/
 /models/custom/
 /models/tflite/
 /models/benchmarks/
+
+# Local state, credentials, captures and device backups
+/secrets.json
+**/*.dpapi
+**/*secrets.local.json
+**/*.local.json
+**/*flash-backup*.bin
+**/*nvs-backup*.bin
+/datasets/
+/captures/
+/.venv/
+/venv/
+*.log

@@ -7,6 +7,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import socket
@@ -20,7 +21,6 @@ import webbrowser
 from camera_bridge import Bridge, Capture, devices, executable, lan_ip, LIMIT
 
 NAME = "totet-hub.local"
-MAC = "02:00:00:00:00:00"
 ASSETS = Path(__file__).resolve().parent
 MODELS = {1:"Motion", 2:"Color Lab", 3:"Face", 4:"Person", 5:"Cat", 6:"Dog",
           7:"Hand", 8:"Gesture", 9:"QR", 10:"Blob"}
@@ -49,7 +49,7 @@ def addresses(hint):
     return dict.fromkeys([*resolved, hint] if hint else resolved)
 
 
-def verified_route(host):
+def verified_route(host, expected_mac):
     host = lan_ip(host)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as route:
         route.connect((host, 80))
@@ -58,7 +58,7 @@ def verified_route(host):
     output = (ctypes.c_ubyte * 8)()
     length = ctypes.c_uint(8)
     code = ctypes.windll.iphlpapi.SendARP(address(host), address(local), ctypes.byref(output), ctypes.byref(length))
-    if code or length.value != 6 or bytes(output[:6]).hex(":") != MAC:
+    if code or length.value != 6 or bytes(output[:6]).hex(":") != expected_mac:
         raise OSError("Không xác minh được MAC của MASTER.")
     return host, local
 
@@ -163,9 +163,12 @@ class Camera:
         self.save()
 
     def discover(self):
+        mac = os.environ.get("TOTET_MASTER_MAC", self.prefs.get("master_mac", "")).strip().lower()
+        if not re.fullmatch(r"(?:[a-f0-9]{2}:){5}[a-f0-9]{2}", mac):
+            raise OSError("Set TOTET_MASTER_MAC to the verified MASTER Wi-Fi STA MAC.")
         for host in addresses(self.prefs["ip"]):
             try:
-                return verified_route(host)
+                return verified_route(host, mac)
             except (OSError, ValueError):
                 continue
         raise OSError("Đang chờ MASTER trên LAN.")
