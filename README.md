@@ -32,6 +32,7 @@ flowchart LR
 | Phân hệ | Trạng thái và phạm vi |
 |---|---|
 | DNS AdBlock và công cụ mạng | **PASS board** DNS UDP/TCP, cache TTL, policy, import TCI1 6.005 domain, NVS và các ca phục hồi đã ghi. Có trình quản lý blocklist, lịch sử truy vấn và chẩn đoán upstream. |
+| Network Tools | Wi-Fi scan và chẩn đoán DNS có runtime. LAN discovery, Wake-on-LAN, network monitoring, MQTT, Robotics và OTA có giao diện hoặc fixture, phần runtime vẫn theo backlog. |
 | MASTER và SLAVE | **PASS board** UART, đồng bộ giờ, LED Matrix 32×8, keypad, joystick và DHT11. Smart Display Studio và Game Center dùng tài nguyên trên board. |
 | Camera Bridge | **PASS board** Jieli MJPEG 352×288, 10/10 lượt bật/tắt trên Cốc Cốc, kết nối lại và giữ phiên Dashboard khi Bridge xác thực riêng. |
 | Vision Studio | **PASS chạy trên S3** Face, Person, Cat, Dog, Hand và Gesture. Kiểm Color Lab, Motion, QR và hình khối. Có ROI, Model Manager, Dataset Studio và cấu hình AI Automation. |
